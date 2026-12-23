@@ -9,6 +9,8 @@ final class CamaraVivo: ObservableObject {
     @Published private(set) var cuadro: UIImage?
     @Published private(set) var estado: Estado = .detenida
     @Published private(set) var porCable = false
+    @Published private(set) var acomodo = Acomodo(rawValue: UserDefaults.standard.string(forKey: "acomodo") ?? "") ?? .recuadro
+    private var cuenta = 0, votos = 0
     private var tarea: Lector?
     private var cable: Cable?
 
@@ -45,6 +47,7 @@ final class CamaraVivo: ObservableObject {
         lector.alCuadro = { [weak self, weak lector] imagen in
             DispatchQueue.main.async {
                 guard let self, let lector, self.tarea === lector else { return }
+                self.revisarAcomodo(imagen)
                 self.cuadro = imagen; self.estado = .viendo
             }
         }
@@ -56,6 +59,15 @@ final class CamaraVivo: ObservableObject {
         }
         tarea = lector
         Thread.detachNewThread { lector.correr() }
+    }
+
+    /// Una vez por segundo; cambia solo si tres revisiones seguidas coinciden.
+    private func revisarAcomodo(_ i: UIImage) {
+        cuenta += 1
+        guard cuenta % 10 == 1, let g = i.cgImage else { return }
+        guard let a = Acomodo.detectar(g), a != acomodo else { votos = 0; return }
+        votos += 1
+        if votos >= 3 { acomodo = a; votos = 0; UserDefaults.standard.set(a.rawValue, forKey: "acomodo") }
     }
 
     func detener() {

@@ -121,7 +121,7 @@ struct EnVivo: View {
             if let (toda, dos) = imagenes {
                 Image(uiImage: verSegunda ? dos : toda).resizable().interpolation(.high).scaledToFit()
                     .id(verSegunda).transition(.opacity)
-                    .accessibilityLabel(verSegunda ? "Segunda cámara en vivo" : "Cámara de enfrente en vivo")
+                    .accessibilityLabel(verSegunda ? "Cámara lateral en vivo" : "Todas las cámaras en vivo")
             } else if camara.estado == .sinCamara {
                 Image(systemName: "video.slash.fill").font(.system(size: 42)).foregroundStyle(.white.opacity(0.7)).accessibilityHidden(true)
             } else { ProgressView().controlSize(.large).tint(.ambar) }
@@ -151,8 +151,8 @@ struct EnVivo: View {
 
     private var selector: some View {
         HStack(spacing: 4) {
-            opcion("Enfrente", "road.lanes", false)
-            opcion("Segunda", "arrow.triangle.2.circlepath.camera.fill", true)
+            opcion("Completa", "rectangle.split.2x1.fill", false)
+            opcion("Lateral", "arrow.triangle.2.circlepath.camera.fill", true)
         }
         .padding(4).modifier(Vidrio(radio: 28))
     }
@@ -219,10 +219,9 @@ struct EnVivo: View {
         .buttonStyle(Presion())
     }
 
-    /// La cámara manda la segunda imagen encimada arriba a la derecha: 256 x 156 de 640 x 360.
     private func segunda(_ i: UIImage) -> UIImage {
         guard let c = i.cgImage else { return i }
-        let e = CGFloat(c.width) / 640
-        return c.cropping(to: CGRect(x: 384 * e, y: 0, width: 256 * e, height: 156 * e)).map { UIImage(cgImage: $0) } ?? i
+        let e = CGFloat(c.width) / 640, z = camara.acomodo.segunda
+        return c.cropping(to: CGRect(x: z.minX * e, y: z.minY * e, width: z.width * e, height: z.height * e)).map { UIImage(cgImage: $0) } ?? i
     }
 }
