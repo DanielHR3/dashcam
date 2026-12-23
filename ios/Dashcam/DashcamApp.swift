@@ -6,10 +6,10 @@ struct DashcamApp: App {
 }
 
 extension Color {
-    static let verde = Color(red: 11/255, green: 93/255, blue: 67/255)
-    static let verdeClaro = Color(red: 20/255, green: 128/255, blue: 92/255)
-    static let raya = Color(red: 242/255, green: 183/255, blue: 5/255)
-    static let asfalto = Color(red: 27/255, green: 32/255, blue: 36/255)
+    static let ambar = Color(red: 255/255, green: 198/255, blue: 41/255)
+    static let noche = Color(red: 14/255, green: 19/255, blue: 25/255)
+    static let panel = Color(red: 30/255, green: 38/255, blue: 46/255)
+    static let rojoVivo = Color(red: 255/255, green: 69/255, blue: 58/255)
 }
 
 struct EnVivo: View {
@@ -72,54 +72,73 @@ struct EnVivo: View {
     private func apilada(_ ancho: CGFloat, _ alto: CGFloat) -> some View {
         ScrollView {
             VStack(spacing: 14) {
-                letrero
                 principal
-                if camara.estado == .sinCamara { ayuda }
-                MapaWaze().frame(minHeight: 220, maxHeight: .infinity)
+                if camara.estado == .sinCamara { ayuda } else if hayDos { selector }
+                MapaWaze().frame(minHeight: 230, maxHeight: .infinity)
+                acciones
                 aviso
-                HStack(spacing: 12) { accesos }
             }
-            .padding(.horizontal, ancho > 600 ? 32 : 16).padding(.vertical, 12).frame(minHeight: alto)
+            .padding(.horizontal, ancho > 600 ? 28 : 12).padding(.vertical, 8).frame(minHeight: alto)
         }
         .scrollBounceBehavior(.basedOnSize)
     }
 
     private func columnas(_ ancho: CGFloat) -> some View {
-        HStack(spacing: 20) {
+        HStack(spacing: 16) {
             MapaWaze().frame(maxHeight: .infinity)
             VStack(spacing: 16) {
-                letrero
                 principal
-                if camara.estado == .sinCamara { ayuda }
+                if camara.estado == .sinCamara { ayuda } else if hayDos { selector }
                 Spacer(minLength: 0)
+                acciones
                 aviso
-                HStack(spacing: 12) { accesos }
             }
-            .frame(width: ancho * 0.44)
+            .frame(width: ancho * 0.46)
         }
-        .padding(20)
+        .padding(16)
     }
 
     private var completa: some View {
         HStack(spacing: 12) {
             MapaWaze().frame(maxHeight: .infinity)
-            principal.containerRelativeFrame(.horizontal) { a, _ in a * 0.56 }
+            VStack(spacing: 10) { principal; botonWaze }.containerRelativeFrame(.horizontal) { a, _ in a * 0.52 }
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 8)
     }
 
     // MARK: Piezas
-    private var letrero: some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Dashcam").font(.system(.title, weight: .heavy))
-                Text(textoEstado).font(.headline)
-            }
-            Spacer(minLength: 0)
-            Senal(viva: camara.estado == .viendo, quieta: quieto)
+    /// Al tocarla cambia entre las dos imágenes.
+    private var principal: some View {
+        Button { if hayDos { segundaGrande.toggle() } } label: { pantalla }
+            .buttonStyle(Presion())
+            .accessibilityHint(hayDos ? "Toca para cambiar de cámara" : "")
+    }
+
+    private var pantalla: some View {
+        ZStack {
+            LinearGradient(colors: [.panel, .black], startPoint: .top, endPoint: .bottom)
+            CapaVideo(capa: flotante.capa).opacity(camara.cuadro == nil ? 0 : 1).accessibilityHidden(true)
+            if let (toda, dos) = imagenes {
+                Image(uiImage: verSegunda ? dos : toda).resizable().interpolation(.high).scaledToFit()
+                    .id(verSegunda).transition(.opacity)
+                    .accessibilityLabel(verSegunda ? "Segunda cámara en vivo" : "Cámara de enfrente en vivo")
+            } else if camara.estado == .sinCamara {
+                Image(systemName: "video.slash.fill").font(.system(size: 42)).foregroundStyle(.white.opacity(0.7)).accessibilityHidden(true)
+            } else { ProgressView().controlSize(.large).tint(.ambar) }
         }
-        .foregroundStyle(.white).padding(.horizontal, 22).padding(.vertical, 16)
-        .background { Placa(radio: 16) }
+        .aspectRatio(16 / 9, contentMode: .fit)
+        .overlay(alignment: .topLeading) { estado.padding(12) }
+        .modifier(Parabrisas(radio: 26))
+    }
+
+    private var estado: some View {
+        HStack(spacing: 8) {
+            Circle().fill(camara.estado == .viendo ? Color.rojoVivo : .white.opacity(0.55)).frame(width: 10, height: 10)
+                .shadow(color: camara.estado == .viendo ? .rojoVivo : .clear, radius: 5)
+            Text(textoEstado).font(.subheadline.weight(.bold))
+        }
+        .foregroundStyle(.white).padding(.horizontal, 13).padding(.vertical, 8)
+        .background(.black.opacity(0.6), in: .capsule)
         .accessibilityElement(children: .combine)
     }
     private var textoEstado: String {
@@ -130,41 +149,22 @@ struct EnVivo: View {
         }
     }
 
-    /// Al tocarla cambia entre las dos imágenes.
-    private var principal: some View {
-        Button { if hayDos { segundaGrande.toggle() } } label: { pantalla }
-            .buttonStyle(Presion())
-            .accessibilityHint(hayDos ? "Toca para cambiar de cámara" : "")
+    private var selector: some View {
+        HStack(spacing: 4) {
+            opcion("Enfrente", "road.lanes", false)
+            opcion("Segunda", "arrow.triangle.2.circlepath.camera.fill", true)
+        }
+        .padding(4).modifier(Vidrio(radio: 28))
     }
-
-    private var pantalla: some View {
-        ZStack {
-            Color.black
-            CapaVideo(capa: flotante.capa).accessibilityHidden(true)
-            if let (toda, dos) = imagenes {
-                Image(uiImage: verSegunda ? dos : toda).resizable().interpolation(.high).scaledToFit()
-                    .id(verSegunda).transition(.opacity)
-                    .accessibilityLabel(verSegunda ? "Segunda cámara en vivo" : "Cámara de enfrente en vivo")
-            } else if camara.estado == .sinCamara {
-                Image(systemName: "video.slash.fill").font(.system(size: 44)).foregroundStyle(.white.opacity(0.75)).accessibilityHidden(true)
-            } else { ProgressView().controlSize(.large).tint(.white) }
+    private func opcion(_ t: String, _ icono: String, _ valor: Bool) -> some View {
+        Button { segundaGrande = valor } label: {
+            Label(t, systemImage: icono).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                .foregroundStyle(segundaGrande == valor ? .black : .white)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background { if segundaGrande == valor { Capsule().fill(Color.ambar.gradient) } }
         }
-        .aspectRatio(16 / 9, contentMode: .fit)
-        .overlay(alignment: .topLeading) {
-            if hayDos { etiqueta(segundaGrande ? "Segunda" : "Enfrente").padding(12) }
-        }
-        .overlay(alignment: .bottomTrailing) {
-            if hayDos {
-                Image(systemName: "arrow.triangle.2.circlepath").font(.headline).foregroundStyle(.white)
-                    .frame(width: 44, height: 44).background(.black.opacity(0.62), in: .circle).padding(8)
-            }
-        }
-        .modifier(Parabrisas(radio: 22))
-    }
-
-    private func etiqueta(_ t: String) -> some View {
-        Text(t).font(.footnote.weight(.bold)).foregroundStyle(.white)
-            .padding(.horizontal, 10).padding(.vertical, 5).background(.black.opacity(0.62), in: .capsule)
+        .buttonStyle(Presion())
+        .accessibilityAddTraits(segundaGrande == valor ? .isSelected : [])
     }
 
     private var ayuda: some View {
@@ -175,35 +175,46 @@ struct EnVivo: View {
             Text("Si pregunta por la red local, toca Permitir.").font(.subheadline).foregroundStyle(.white.opacity(0.8))
         }
         .padding(20).frame(maxWidth: .infinity, alignment: .leading)
-        .background(.black.opacity(0.45), in: .rect(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.14)))
+        .modifier(Vidrio(radio: 26))
     }
     private func paso(_ icono: String, _ t: String) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: icono).font(.title3.weight(.semibold)).foregroundStyle(Color.raya).frame(width: 28).accessibilityHidden(true)
+            Image(systemName: icono).font(.title3.weight(.semibold)).foregroundStyle(Color.ambar).frame(width: 28).accessibilityHidden(true)
             Text(t).font(.body.weight(.medium)).foregroundStyle(.white)
         }
     }
 
     private var aviso: some View {
-        Label("No la mires mientras manejas", systemImage: "exclamationmark.triangle.fill")
-            .font(.subheadline.weight(.bold)).foregroundStyle(.black)
-            .padding(.horizontal, 16).padding(.vertical, 9)
-            .background(Color.raya.gradient, in: .rect(cornerRadius: 6)).shadow(color: .black.opacity(0.4), radius: 6, y: 3)
+        Label { Text("No la mires mientras manejas") } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.ambar) }
+            .font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.88))
     }
 
-    @ViewBuilder private var accesos: some View {
-        acceso("Videos", "play.rectangle.fill") { abrir(URL(string: "https://danielhr3.github.io/dashcam/")!) }
-        acceso("Waze", "location.fill", irAWaze)
-        acceso("Spotify", "music.note") { abrir(URL(string: "https://open.spotify.com/")!) }
+    private var acciones: some View {
+        HStack(spacing: 10) {
+            botonWaze
+            chico("Videos", "play.fill") { abrir(URL(string: "https://danielhr3.github.io/dashcam/")!) }
+            chico("Spotify", "music.note") { abrir(URL(string: "https://open.spotify.com/")!) }
+        }
     }
-    private func acceso(_ t: String, _ icono: String, _ accion: @escaping () -> Void) -> some View {
-        Button(action: accion) {
-            VStack(spacing: 7) {
-                Image(systemName: icono).font(.title2).frame(height: 26).accessibilityHidden(true)
-                Text(t).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+    private var botonWaze: some View {
+        Button(action: irAWaze) {
+            HStack(spacing: 10) {
+                Image(systemName: "pip.enter").font(.title3.weight(.bold)).accessibilityHidden(true)
+                Text(camara.estado == .viendo ? "Waze con cámara" : "Abrir Waze").font(.headline).lineLimit(2).minimumScaleFactor(0.8)
             }
-            .foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 80).background { Placa(radio: 14) }
+            .foregroundStyle(.black).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 62)
+            .background(Color.ambar.gradient, in: .rect(cornerRadius: 22, style: .continuous))
+            .shadow(color: .ambar.opacity(0.28), radius: 14, y: 5)
+        }
+        .buttonStyle(Presion())
+    }
+    private func chico(_ t: String, _ icono: String, _ accion: @escaping () -> Void) -> some View {
+        Button(action: accion) {
+            VStack(spacing: 4) {
+                Image(systemName: icono).font(.title3).frame(height: 24).accessibilityHidden(true)
+                Text(t).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(.white).frame(width: 74).frame(minHeight: 62).modifier(Vidrio(radio: 22))
         }
         .buttonStyle(Presion())
     }

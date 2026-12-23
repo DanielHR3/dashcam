@@ -23,7 +23,7 @@ struct MapaWaze: View {
                 VStack(spacing: 10) { ProgressView().tint(.white); Text("Buscando tu ubicación…").font(.subheadline.weight(.medium)) }.foregroundStyle(.white)
             }
         }
-        .modifier(Parabrisas(radio: 22))
+        .modifier(Parabrisas(radio: 26))
         .onChange(of: fase, initial: true) { _, f in if f == .active { lugar.iniciar() } else if f == .background { lugar.detener() } }
         .accessibilityLabel("Mapa de Waze")
     }
@@ -32,8 +32,8 @@ struct MapaWaze: View {
         VStack(spacing: 12) {
             Image(systemName: icono).font(.title).accessibilityHidden(true)
             Text(t).font(.headline).multilineTextAlignment(.center)
-            Button(boton, action: accion).font(.headline).foregroundStyle(.white).padding(.horizontal, 20).frame(minHeight: 44)
-                .background(Color.verde, in: .capsule)
+            Button(boton, action: accion).font(.headline).foregroundStyle(.black).padding(.horizontal, 20).frame(minHeight: 44)
+                .background(Color.ambar, in: .capsule)
         }
         .foregroundStyle(.white).padding(16).frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(red: 40/255, green: 48/255, blue: 54/255))

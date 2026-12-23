@@ -18,6 +18,13 @@ final class Flotante: NSObject, ObservableObject {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback, options: .mixWithOthers)
         try? AVAudioSession.sharedInstance().setActive(true)
         capa.videoGravity = .resizeAspect
+        // Con el reloj corriendo, el sistema sabe que hay video y esconde solo los controles.
+        var reloj: CMTimebase?
+        CMTimebaseCreateWithSourceClock(allocator: nil, sourceClock: CMClockGetHostTimeClock(), timebaseOut: &reloj)
+        if let reloj {
+            CMTimebaseSetTime(reloj, time: CMClockGetTime(CMClockGetHostTimeClock())); CMTimebaseSetRate(reloj, rate: 1)
+            capa.controlTimebase = reloj
+        }
         let c = AVPictureInPictureController(contentSource: .init(sampleBufferDisplayLayer: capa, playbackDelegate: self))
         c.delegate = self
         c.requiresLinearPlayback = true
