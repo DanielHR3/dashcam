@@ -95,7 +95,13 @@ struct EnVivo: View {
         ScrollView {
             VStack(spacing: 14) {
                 principal
-                if camara.estado == .sinCamara { ayuda } else if hayVarias { selector; otras(AnyLayout(HStackLayout(spacing: 10))) }
+                if camara.estado == .sinCamara { ayuda } else if hayVarias { 
+                    selector
+                    // En el iPhone parado sobra alto: van una bajo la otra y lo llenan.
+                    let libre = (alto - (ancho - 24) / proporcion - (Caducidad.aviso() == nil ? 214 : 290)) / 2
+                    if ancho < 600, vistas.count > 2, libre > 120 { otras(AnyLayout(VStackLayout(spacing: 12)), alto: min(libre, 220)) }
+                    else { otras(AnyLayout(HStackLayout(spacing: 10))) }
+                }
                 Spacer(minLength: 0)
                 acciones
             }
@@ -141,17 +147,18 @@ struct EnVivo: View {
     private func verSpotify() { abrir(URL(string: "https://open.spotify.com/")!) }
 
     /// Las vistas que no están en grande. Al tocar una, pasa a grande.
-    @ViewBuilder private func otras(_ acomodo: AnyLayout) -> some View {
+    @ViewBuilder private func otras(_ acomodo: AnyLayout, alto: CGFloat? = nil) -> some View {
         if let c = camara.cuadro {
             acomodo {
                 ForEach(vistas.filter { $0 != vista }, id: \.self) { v in
                     Button { elegida = v } label: {
-                        Image(uiImage: recorte(c, v)).resizable().interpolation(.high).scaledToFit()
+                        Color.clear.aspectRatio(16 / 9, contentMode: .fit)
+                            .overlay { Image(uiImage: recorte(c, v)).resizable().interpolation(.high).scaledToFill() }.clipped()
                             .overlay(alignment: .topLeading) {
                                 Text(v.rawValue).font(.subheadline.weight(.bold)).foregroundStyle(.white).lineLimit(1)
                                     .padding(.horizontal, 11).padding(.vertical, 6).background(.black.opacity(0.6), in: .capsule).padding(8)
                             }
-                            .modifier(Parabrisas(radio: 22)).frame(maxHeight: 300)
+                            .modifier(Parabrisas(radio: 22)).frame(height: alto)
                     }
                     .buttonStyle(Presion())
                     .accessibilityLabel("Ver en grande: \(v.descripcion)")
