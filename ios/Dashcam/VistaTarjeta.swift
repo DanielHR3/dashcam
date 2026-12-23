@@ -160,10 +160,10 @@ struct VistaTarjeta: View {
     }
 
     private func limpiar(_ c: [Clip]) -> some View {
-        let todos = Limpieza.viejos(c, dias: dias), lista = modelo.probado ? todos : Array(todos.prefix(1))
+        let todos = Limpieza.viejos(c, dias: dias), lista = modelo.probado ? todos : Limpieza.paraProbar(c).map { [$0] } ?? []
         return VStack(alignment: .leading, spacing: 12) {
             Text("Liberar espacio").font(.headline)
-            Picker("Borrar videos de más de", selection: $dias) { Text("7 días").tag(7); Text("3 días").tag(3); Text("1 día").tag(1) }.pickerStyle(.segmented)
+            if modelo.probado { Picker("Borrar videos de más de", selection: $dias) { Text("7 días").tag(7); Text("3 días").tag(3); Text("1 día").tag(1) }.pickerStyle(.segmented) }
             if let a = lista.first?.fecha, let b = lista.last?.fecha {
                 if modelo.probado {
                     Text("\(lista.count) videos, \(gigas(lista), specifier: "%.1f") GB\nDel \(a.formatted(date: .abbreviated, time: .shortened)) al \(b.formatted(date: .abbreviated, time: .shortened))").font(.subheadline)
@@ -172,7 +172,7 @@ struct VistaTarjeta: View {
                 }
                 boton(modelo.probado ? "Borrar \(lista.count) videos" : "Probar con un solo video", "trash.fill") { confirmar = true }
             } else {
-                Text("No hay videos de más de \(dias == 1 ? "1 día" : "\(dias) días") para borrar.").font(.subheadline)
+                Text(modelo.probado ? "No hay videos de más de \(dias == 1 ? "1 día" : "\(dias) días") para borrar." : "Todavía no hay un video para probar.").font(.subheadline)
             }
         }
         .padding(18).frame(maxWidth: .infinity, alignment: .leading).modifier(Vidrio(radio: 20))

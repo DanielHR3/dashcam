@@ -15,6 +15,10 @@ enum Limpieza {
             return f < limite && f > ahora.addingTimeInterval(-3 * 365 * 86400)  // fechas absurdas: reloj reiniciado
         }.sorted { $0.fecha! < $1.fecha! }
     }
+    /// El más viejo sin proteger, de cualquier día. Nunca los dos últimos, que pueden estar en uso.
+    static func paraProbar(_ clips: [Clip]) -> Clip? {
+        clips.filter { !$0.protegido && $0.fecha != nil }.sorted { $0.fecha! < $1.fecha! }.dropLast(2).first
+    }
     /// Si lo último grabado no es de estos días, la hora de la cámara pudo reiniciarse y no hay que fiarse.
     static func relojBien(_ clips: [Clip], ahora: Date = .now) -> Bool {
         guard let u = clips.compactMap(\.fecha).max() else { return true }

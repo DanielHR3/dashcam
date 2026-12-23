@@ -206,11 +206,11 @@ struct EnVivo: View {
     }
     private var botonWaze: some View {
         Button(action: irAWaze) {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Image(systemName: "pip.enter").font(.title3.weight(.bold)).accessibilityHidden(true)
-                Text(camara.estado == .viendo ? "Waze con cámara" : "Abrir Waze").font(.headline).lineLimit(2).minimumScaleFactor(0.8)
+                Text(camara.estado == .viendo ? "Waze con cámara" : "Abrir Waze").font(.headline).lineLimit(2).minimumScaleFactor(0.7)
             }
-            .foregroundStyle(.black).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 62)
+            .foregroundStyle(.black).padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 62)
             .background(Color.ambar.gradient, in: .rect(cornerRadius: 22, style: .continuous))
             .shadow(color: .ambar.opacity(0.28), radius: 14, y: 5)
         }
