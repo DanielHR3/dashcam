@@ -30,6 +30,8 @@ struct EnVivo: View {
     @StateObject private var tarjeta = ModeloTarjeta()
     @State private var verTarjeta = UserDefaults.standard.bool(forKey: "abrirTarjeta")  // -abrirTarjeta 1 al probar
     @State private var videos = UserDefaults.standard.bool(forKey: "abrirVideos")
+    @StateObject private var estereo = ModeloEstereo()
+    @State private var verEstereo = UserDefaults.standard.bool(forKey: "abrirEstereo")
     @State private var elegida = Vista.trasera  // sin trasera conectada se ve la completa
     @State private var intento: Date?
     @AppStorage("espejo") private var espejo = false
@@ -59,6 +61,7 @@ struct EnVivo: View {
         }
         .sheet(isPresented: $videos) { VistaVideos(modelo: tarjeta, camara: camara) }
         .sheet(isPresented: $verTarjeta) { VistaTarjeta(modelo: tarjeta, camara: camara) }
+        .sheet(isPresented: $verEstereo) { VistaEstereo(modelo: estereo) }
         .onAppear {
             flotante.preparar()
             flotante.alCerrar = { if UIApplication.shared.applicationState == .background { camara.detener() } }
@@ -101,7 +104,7 @@ struct EnVivo: View {
                 if camara.estado == .sinCamara { ayuda } else if hayVarias { 
                     selector
                     // En el iPhone parado sobra alto: van una bajo la otra y lo llenan.
-                    let libre = (alto - (ancho - 24) / proporcion - (Caducidad.aviso() == nil ? 214 : 290)) / 2
+                    let libre = (alto - (ancho - 24) / proporcion - (Caducidad.aviso() == nil ? 286 : 362)) / 2
                     if ancho < 600, vistas.count > 2, libre > 120 { otras(AnyLayout(VStackLayout(spacing: 12)), alto: min(libre, 220)) }
                     else { otras(AnyLayout(HStackLayout(spacing: 10))) }
                 }
@@ -139,6 +142,7 @@ struct EnVivo: View {
                 HStack(spacing: 8) {
                     icono("Videos", "play.fill", verVideos)
                     icono("Tarjeta", "sdcard.fill") { verTarjeta = true }
+                    icono("Estéreo", "hifispeaker.fill") { verEstereo = true }
                     icono("Spotify", "music.note", verSpotify)
                 }
             }
@@ -304,10 +308,11 @@ struct EnVivo: View {
     private var acciones: some View {
         VStack(spacing: 10) {
             avisoCaducidad
+            botonWaze
             HStack(spacing: 8) {
-                botonWaze
                 chico("Videos", "play.fill", verVideos)
                 chico("Tarjeta", "sdcard.fill") { verTarjeta = true }
+                chico("Estéreo", "hifispeaker.fill") { verEstereo = true }
                 chico("Spotify", "music.note", verSpotify)
             }
         }
@@ -342,7 +347,7 @@ struct EnVivo: View {
                 Image(systemName: icono).font(.title3).frame(height: 24).accessibilityHidden(true)
                 Text(t).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .foregroundStyle(.white).frame(width: 64).frame(minHeight: 62).modifier(Vidrio(radio: 22))
+            .foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 62).modifier(Vidrio(radio: 22))
         }
         .buttonStyle(Presion())
     }
