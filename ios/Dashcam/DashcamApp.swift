@@ -15,6 +15,8 @@ extension Color {
 struct EnVivo: View {
     @StateObject private var camara = CamaraVivo()
     @StateObject private var flotante = Flotante()
+    @StateObject private var tarjeta = ModeloTarjeta()
+    @State private var verTarjeta = UserDefaults.standard.bool(forKey: "abrirTarjeta")  // -abrirTarjeta 1 al probar
     @State private var segundaGrande = false
     @Environment(\.scenePhase) private var fase
     @Environment(\.openURL) private var abrir
@@ -39,12 +41,16 @@ struct EnVivo: View {
         .onReceive(camara.$cuadro) { c in
             if let c { flotante.mostrar(verSegunda ? segunda(c) : c) } else if flotante.activa { flotante.sinSenal() }
         }
+        .onChange(of: camara.estado) { _, e in
+            if e == .viendo, !camara.porCable, !flotante.activa, fase == .active { tarjeta.limpiezaSemanal(camara) }
+        }
+        .sheet(isPresented: $verTarjeta) { VistaTarjeta(modelo: tarjeta, camara: camara) }
         .onAppear {
             flotante.preparar()
             flotante.alCerrar = { if UIApplication.shared.applicationState == .background { camara.detener() } }
         }
         .onChange(of: fase, initial: true) { _, f in
-            if f == .active { camara.iniciar() } else if f == .background { soltarSiNoFlota() }
+            if f == .active { if !tarjeta.ocupada { camara.iniciar() } } else if f == .background { tarjeta.detener(); soltarSiNoFlota() }
             UIApplication.shared.isIdleTimerDisabled = f == .active
         }
     }
@@ -142,7 +148,8 @@ struct EnVivo: View {
         .accessibilityElement(children: .combine)
     }
     private var textoEstado: String {
-        switch camara.estado {
+        if tarjeta.ocupada { return "Limpiando la tarjeta…" }
+        return switch camara.estado {
         case .viendo: camara.porCable ? "En vivo por cable" : "En vivo"
         case .sinCamara: "No encuentro la cámara"
         default: "Buscando la cámara…"
@@ -190,9 +197,10 @@ struct EnVivo: View {
     }
 
     private var acciones: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             botonWaze
             chico("Videos", "play.fill") { abrir(URL(string: "https://danielhr3.github.io/dashcam/")!) }
+            chico("Tarjeta", "sdcard.fill") { verTarjeta = true }
             chico("Spotify", "music.note") { abrir(URL(string: "https://open.spotify.com/")!) }
         }
     }
@@ -214,7 +222,7 @@ struct EnVivo: View {
                 Image(systemName: icono).font(.title3).frame(height: 24).accessibilityHidden(true)
                 Text(t).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .foregroundStyle(.white).frame(width: 74).frame(minHeight: 62).modifier(Vidrio(radio: 22))
+            .foregroundStyle(.white).frame(width: 64).frame(minHeight: 62).modifier(Vidrio(radio: 22))
         }
         .buttonStyle(Presion())
     }
