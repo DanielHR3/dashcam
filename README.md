@@ -16,3 +16,7 @@ Nunca borra ni formatea la tarjeta. Pruebas: `cd mac && python3 test_dashcam.py`
 Protocolo documentado gracias a [ActionCamWifi](https://github.com/coldoon11/ActionCamWifi) y [cammac-studio](https://github.com/henriqueCIC/cammac-studio).
 
 Tipografía: [Overpass](https://github.com/RedHatOfficial/Overpass), licencia SIL OFL (`OFL.txt`).
+
+## App de iPhone (`ios/`)
+
+Muestra el video en vivo por el WiFi de la cámara. Abre `ios/Dashcam.xcodeproj` en Xcode, elige tu equipo en Signing & Capabilities y ejecútala en tu iPhone. Solo mira: no graba, no cambia ajustes ni toca la tarjeta.
