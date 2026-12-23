@@ -79,10 +79,9 @@ struct EnVivo: View {
         ScrollView {
             VStack(spacing: 14) {
                 principal
-                if camara.estado == .sinCamara { ayuda } else if hayDos { selector }
-                MapaWaze().frame(minHeight: 230, maxHeight: .infinity)
+                if camara.estado == .sinCamara { ayuda } else if hayDos { selector; otra }
+                Spacer(minLength: 0)
                 acciones
-                aviso
             }
             .padding(.horizontal, ancho > 600 ? 28 : 12).padding(.vertical, 8).frame(minHeight: alto)
         }
@@ -91,25 +90,40 @@ struct EnVivo: View {
 
     private func columnas(_ ancho: CGFloat) -> some View {
         HStack(spacing: 16) {
-            MapaWaze().frame(maxHeight: .infinity)
+            principal.frame(maxHeight: .infinity)
             VStack(spacing: 16) {
-                principal
-                if camara.estado == .sinCamara { ayuda } else if hayDos { selector }
+                if camara.estado == .sinCamara { ayuda } else if hayDos { otra; selector }
                 Spacer(minLength: 0)
                 acciones
-                aviso
             }
-            .frame(width: ancho * 0.46)
+            .frame(width: ancho * 0.36)
         }
         .padding(16)
     }
 
     private var completa: some View {
         HStack(spacing: 12) {
-            MapaWaze().frame(maxHeight: .infinity)
-            VStack(spacing: 10) { principal; botonWaze }.containerRelativeFrame(.horizontal) { a, _ in a * 0.52 }
+            principal.frame(maxHeight: .infinity)
+            VStack(spacing: 10) { if hayDos { otra }; Spacer(minLength: 0); botonWaze }.containerRelativeFrame(.horizontal) { a, _ in a * 0.28 }
         }
         .padding(.vertical, 8)
+    }
+
+    /// La vista que no está en grande. Al tocarla se intercambian.
+    @ViewBuilder private var otra: some View {
+        if let (toda, dos) = imagenes {
+            let i = verSegunda ? toda : dos
+            Button { segundaGrande.toggle() } label: {
+                Image(uiImage: i).resizable().interpolation(.high).scaledToFit()
+                    .overlay(alignment: .topLeading) {
+                        Text(verSegunda ? "Completa" : "Lateral").font(.subheadline.weight(.bold)).foregroundStyle(.white)
+                            .padding(.horizontal, 13).padding(.vertical, 8).background(.black.opacity(0.6), in: .capsule).padding(12)
+                    }
+                    .modifier(Parabrisas(radio: 26)).frame(maxHeight: 300)
+            }
+            .buttonStyle(Presion())
+            .accessibilityLabel(verSegunda ? "Ver completa en grande" : "Ver cámara lateral en grande")
+        }
     }
 
     // MARK: Piezas
@@ -189,11 +203,6 @@ struct EnVivo: View {
             Image(systemName: icono).font(.title3.weight(.semibold)).foregroundStyle(Color.ambar).frame(width: 28).accessibilityHidden(true)
             Text(t).font(.body.weight(.medium)).foregroundStyle(.white)
         }
-    }
-
-    private var aviso: some View {
-        Label { Text("No la mires mientras manejas") } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.ambar) }
-            .font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.88))
     }
 
     private var acciones: some View {

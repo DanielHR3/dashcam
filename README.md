@@ -19,9 +19,9 @@ Tipografía: [Overpass](https://github.com/RedHatOfficial/Overpass), licencia SI
 
 ## App de iPhone y iPad (`ios/`)
 
-- Video en vivo por el WiFi de la cámara, con mapa de Waze y ventana flotante.
+- Video en vivo por el WiFi de la cámara, con ventana flotante para verlo encima de Waze.
 - **Tarjeta:** espacio usado y borrado de videos viejos. Antes de permitir más de uno, borra un solo video y comprueba que faltó ese y ningún otro. La limpieza semanal es opcional, borra lo de más de 7 días y respeta los protegidos. Lo borrado no se recupera.
 
 Abre `ios/Dashcam.xcodeproj` en Xcode, elige tu equipo en Signing & Capabilities y ejecútala. No formatea la tarjeta ni toca el firmware.
 
-El borrado se probó con una cámara simulada; falta confirmarlo con una real.
+El borrado de un video se comprobó con una cámara real; el de varios, con una simulada.
