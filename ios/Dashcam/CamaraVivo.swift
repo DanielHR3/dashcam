@@ -8,9 +8,37 @@ final class CamaraVivo: ObservableObject {
     enum Estado: Equatable { case detenida, buscando, viendo, sinCamara }
     @Published private(set) var cuadro: UIImage?
     @Published private(set) var estado: Estado = .detenida
+    @Published private(set) var porCable = false
     private var tarea: Lector?
+    private var cable: Cable?
 
     func iniciar() {
+        guard tarea == nil, cable == nil else { return }
+        if UIDevice.current.userInterfaceIdiom != .phone { iniciarCable() }
+        iniciarWifi()
+    }
+
+    /// El cable gana: al llegar su primer cuadro se suelta el WiFi, y si se desconecta se regresa a él.
+    private func iniciarCable() {
+        let c = Cable()
+        c.alCuadro = { [weak self, weak c] imagen in
+            DispatchQueue.main.async {
+                guard let self, let c, self.cable === c else { return }
+                if !self.porCable { self.tarea?.cancelar(); self.tarea = nil; self.porCable = true }
+                self.cuadro = imagen; self.estado = .viendo
+            }
+        }
+        c.alSoltar = { [weak self, weak c] in
+            DispatchQueue.main.async {
+                guard let self, let c, self.cable === c, self.porCable else { return }
+                self.porCable = false; self.cuadro = nil; self.iniciarWifi()
+            }
+        }
+        cable = c
+        c.iniciar()
+    }
+
+    private func iniciarWifi() {
         guard tarea == nil else { return }
         estado = .buscando
         let lector = Lector(host: UserDefaults.standard.string(forKey: "camara") ?? "192.168.100.1")
@@ -30,7 +58,11 @@ final class CamaraVivo: ObservableObject {
         Thread.detachNewThread { lector.correr() }
     }
 
-    func detener() { tarea?.cancelar(); tarea = nil; cuadro = nil; estado = .detenida }
+    func detener() {
+        tarea?.cancelar(); tarea = nil
+        cable?.detener(); cable = nil
+        porCable = false; cuadro = nil; estado = .detenida
+    }
 }
 
 /// Une los paquetes RTP de un cuadro. Descarta el cuadro si falta algún paquete.
