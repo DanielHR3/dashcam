@@ -61,13 +61,13 @@ final class CamaraVivo: ObservableObject {
         Thread.detachNewThread { lector.correr() }
     }
 
-    /// Una vez por segundo; cambia solo si tres revisiones seguidas coinciden.
+    /// Una vez por segundo; cambia solo si tres revisiones seguidas coinciden (diez para quitar la trasera).
     private func revisarAcomodo(_ i: UIImage) {
         cuenta += 1
         guard cuenta % 10 == 1, let g = i.cgImage else { return }
         guard let a = Acomodo.detectar(g), a != acomodo else { votos = 0; return }
         votos += 1
-        if votos >= 3 { acomodo = a; votos = 0; UserDefaults.standard.set(a.rawValue, forKey: "acomodo") }
+        if votos >= (acomodo == .tres ? 10 : 3) { acomodo = a; votos = 0; UserDefaults.standard.set(a.rawValue, forKey: "acomodo") }
     }
 
     func detener() {

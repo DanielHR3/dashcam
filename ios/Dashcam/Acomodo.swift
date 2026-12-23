@@ -1,12 +1,14 @@
 import CoreGraphics
 
-/// La cámara junta sus imágenes de dos formas: recuadro arriba a la derecha, o dos mitades.
+/// La cámara junta sus imágenes de tres formas: un recuadro arriba a la derecha, dos recuadros
+/// arriba (con la trasera del cable AV conectada) o dos mitades.
 /// Se reconoce por la línea recta donde se pegan.
 enum Acomodo: String {
-    case recuadro, mitades
+    case recuadro, tres, mitades
 
-    /// Zona de la segunda imagen, medida sobre 640 x 360.
-    var segunda: CGRect { self == .recuadro ? CGRect(x: 384, y: 0, width: 256, height: 156) : CGRect(x: 320, y: 0, width: 320, height: 360) }
+    /// Zonas medidas sobre 640 x 360.
+    var lateral: CGRect { self == .mitades ? CGRect(x: 320, y: 0, width: 320, height: 360) : CGRect(x: 384, y: 0, width: 256, height: 156) }
+    var trasera: CGRect? { self == .tres ? CGRect(x: 128, y: 0, width: 256, height: 156) : nil }
 
     /// nil si no se distingue (por ejemplo, de noche con todo negro): entonces se conserva el anterior.
     static func detectar(_ imagen: CGImage) -> Acomodo? {
@@ -23,7 +25,11 @@ enum Acomodo: String {
         func linea(_ x: Int, _ filas: Range<Int>) -> Double { salto(x, filas) - max(salto(x - 8, filas), salto(x + 8, filas)) }
         let mitad = linea(320, 170..<350), caja = linea(384, 4..<150)
         if mitad > 6, mitad > caja { return .mitades }
-        if caja > 6, mitad < 4 { return .recuadro }
-        return nil
+        guard caja > 6, mitad < 4 else { return nil }
+        // El recuadro de la trasera se reconoce por su orilla izquierda y la de abajo.
+        func piso(_ y: Int) -> Double { Double((136..<376).reduce(0) { $0 + abs(Int(g[y * w + $1]) - Int(g[(y - 1) * w + $1])) }) / 240 }
+        let orilla = linea(128, 4..<150), abajo = max(piso(156), piso(157)) - max(piso(148), piso(165))
+        if orilla > 6, abajo > 3 { return .tres }
+        return orilla < 3 && abajo < 3 ? .recuadro : nil
     }
 }

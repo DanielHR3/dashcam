@@ -12,17 +12,28 @@ extension Color {
     static let rojoVivo = Color(red: 255/255, green: 69/255, blue: 58/255)
 }
 
+enum Vista: String, CaseIterable {
+    case trasera = "Trasera", completa = "Completa", lateral = "Lateral"
+    var icono: String {
+        switch self {
+        case .completa: "rectangle.split.2x1.fill"
+        case .lateral: "arrow.triangle.2.circlepath.camera.fill"
+        case .trasera: "car.rear.fill"
+        }
+    }
+    var descripcion: String { self == .completa ? "Todas las cámaras" : "Cámara \(rawValue.lowercased())" }
+}
+
 struct EnVivo: View {
     @StateObject private var camara = CamaraVivo()
     @StateObject private var flotante = Flotante()
     @StateObject private var tarjeta = ModeloTarjeta()
     @State private var verTarjeta = UserDefaults.standard.bool(forKey: "abrirTarjeta")  // -abrirTarjeta 1 al probar
-    @State private var segundaGrande = false
+    @State private var elegida = Vista.trasera  // sin trasera conectada se ve la completa
+    @AppStorage("espejo") private var espejo = false
     @Environment(\.scenePhase) private var fase
     @Environment(\.openURL) private var abrir
     @Environment(\.accessibilityReduceMotion) private var quieto
-
-    private var imagenes: (UIImage, UIImage)? { camara.cuadro.map { ($0, segunda($0)) } }
 
     var body: some View {
         GeometryReader { g in
@@ -36,10 +47,10 @@ struct EnVivo: View {
         }
         .background { Fondo(imagen: camara.cuadro).ignoresSafeArea() }
         .preferredColorScheme(.dark)
-        .animation(quieto ? nil : .snappy(duration: 0.35), value: segundaGrande)
+        .animation(quieto ? nil : .snappy(duration: 0.35), value: vista)
         .animation(quieto ? nil : .easeOut(duration: 0.3), value: camara.estado)
         .onReceive(camara.$cuadro) { c in
-            if let c { flotante.mostrar(verSegunda ? segunda(c) : c) } else if flotante.activa { flotante.sinSenal() }
+            if let c { flotante.mostrar(recorte(c, vista)) } else if flotante.activa { flotante.sinSenal() }
         }
         .onChange(of: camara.estado) { _, e in
             if e == .viendo, !camara.porCable, !flotante.activa, fase == .active { tarjeta.limpiezaSemanal(camara) }
@@ -55,9 +66,14 @@ struct EnVivo: View {
         }
     }
 
-    /// Por cable no se sabe si la imagen trae las dos cámaras, así que se muestra completa.
-    private var hayDos: Bool { imagenes != nil && !camara.porCable }
-    private var verSegunda: Bool { segundaGrande && !camara.porCable }
+    /// Por cable no se sabe qué cámaras trae la imagen, así que se muestra completa.
+    private var hayVarias: Bool { camara.cuadro != nil && !camara.porCable }
+    private var vistas: [Vista] {
+        if camara.porCable { return [.completa] }
+        return camara.acomodo.trasera == nil ? [.completa, .lateral] : Vista.allCases
+    }
+    /// Si se desconecta la trasera, se regresa a la completa.
+    private var vista: Vista { vistas.contains(elegida) ? elegida : .completa }
 
     /// Al salir se suelta la cámara, para que Viidure u otra app pueda usarla, salvo que siga en la ventanita.
     private func soltarSiNoFlota() {
@@ -79,7 +95,7 @@ struct EnVivo: View {
         ScrollView {
             VStack(spacing: 14) {
                 principal
-                if camara.estado == .sinCamara { ayuda } else if hayDos { selector; otra }
+                if camara.estado == .sinCamara { ayuda } else if hayVarias { selector; otras(AnyLayout(HStackLayout(spacing: 10))) }
                 Spacer(minLength: 0)
                 acciones
             }
@@ -92,7 +108,7 @@ struct EnVivo: View {
         HStack(spacing: 16) {
             principal.frame(maxHeight: .infinity)
             VStack(spacing: 16) {
-                if camara.estado == .sinCamara { ayuda } else if hayDos { otra; selector }
+                if camara.estado == .sinCamara { ayuda } else if hayVarias { otras(AnyLayout(VStackLayout(spacing: 12))); selector }
                 Spacer(minLength: 0)
                 acciones
             }
@@ -104,44 +120,64 @@ struct EnVivo: View {
     private var completa: some View {
         HStack(spacing: 12) {
             principal.frame(maxHeight: .infinity)
-            VStack(spacing: 10) { if hayDos { otra }; Spacer(minLength: 0); botonWaze }.containerRelativeFrame(.horizontal) { a, _ in a * 0.28 }
+            VStack(spacing: 10) { if hayVarias { otras(AnyLayout(VStackLayout(spacing: 10))) }; Spacer(minLength: 0); botonWaze }.containerRelativeFrame(.horizontal) { a, _ in a * 0.28 }
         }
         .padding(.vertical, 8)
     }
 
-    /// La vista que no está en grande. Al tocarla se intercambian.
-    @ViewBuilder private var otra: some View {
-        if let (toda, dos) = imagenes {
-            let i = verSegunda ? toda : dos
-            Button { segundaGrande.toggle() } label: {
-                Image(uiImage: i).resizable().interpolation(.high).scaledToFit()
-                    .overlay(alignment: .topLeading) {
-                        Text(verSegunda ? "Completa" : "Lateral").font(.subheadline.weight(.bold)).foregroundStyle(.white)
-                            .padding(.horizontal, 13).padding(.vertical, 8).background(.black.opacity(0.6), in: .capsule).padding(12)
+    /// Las vistas que no están en grande. Al tocar una, pasa a grande.
+    @ViewBuilder private func otras(_ acomodo: AnyLayout) -> some View {
+        if let c = camara.cuadro {
+            acomodo {
+                ForEach(vistas.filter { $0 != vista }, id: \.self) { v in
+                    Button { elegida = v } label: {
+                        Image(uiImage: recorte(c, v)).resizable().interpolation(.high).scaledToFit()
+                            .overlay(alignment: .topLeading) {
+                                Text(v.rawValue).font(.subheadline.weight(.bold)).foregroundStyle(.white).lineLimit(1)
+                                    .padding(.horizontal, 11).padding(.vertical, 6).background(.black.opacity(0.6), in: .capsule).padding(8)
+                            }
+                            .modifier(Parabrisas(radio: 22)).frame(maxHeight: 300)
                     }
-                    .modifier(Parabrisas(radio: 26)).frame(maxHeight: 300)
+                    .buttonStyle(Presion())
+                    .accessibilityLabel("Ver en grande: \(v.descripcion)")
+                }
             }
-            .buttonStyle(Presion())
-            .accessibilityLabel(verSegunda ? "Ver completa en grande" : "Ver cámara lateral en grande")
         }
     }
 
     // MARK: Piezas
-    /// Al tocarla cambia entre las dos imágenes.
+    /// Al tocarla pasa a la siguiente vista.
     private var principal: some View {
-        Button { if hayDos { segundaGrande.toggle() } } label: { pantalla }
+        Button { if hayVarias { siguiente() } } label: { pantalla }
             .buttonStyle(Presion())
-            .accessibilityHint(hayDos ? "Toca para cambiar de cámara" : "")
+            .accessibilityHint(hayVarias ? "Toca para cambiar de cámara" : "")
+            .overlay(alignment: .topTrailing) { if hayVarias, vista == .trasera { botonEspejo.padding(10) } }
+    }
+
+    /// Voltea la trasera para verla como en un retrovisor; también en la ventanita.
+    private var botonEspejo: some View {
+        Button { espejo.toggle() } label: {
+            Label("Espejo", systemImage: "arrow.left.and.right").labelStyle(Pegado()).font(.subheadline.weight(.bold))
+                .foregroundStyle(espejo ? .black : .white).padding(.horizontal, 12).frame(minHeight: 44)
+                .background(espejo ? Color.ambar : .black.opacity(0.6), in: .capsule)
+        }
+        .buttonStyle(Presion())
+        .accessibilityLabel("Ver como espejo").accessibilityAddTraits(espejo ? .isSelected : [])
+    }
+
+    private func siguiente() {
+        guard let i = vistas.firstIndex(of: vista) else { return }
+        elegida = vistas[(i + 1) % vistas.count]
     }
 
     private var pantalla: some View {
         ZStack {
             LinearGradient(colors: [.panel, .black], startPoint: .top, endPoint: .bottom)
             CapaVideo(capa: flotante.capa).opacity(camara.cuadro == nil ? 0 : 1).accessibilityHidden(true)
-            if let (toda, dos) = imagenes {
-                Image(uiImage: verSegunda ? dos : toda).resizable().interpolation(.high).scaledToFit()
-                    .id(verSegunda).transition(.opacity)
-                    .accessibilityLabel(verSegunda ? "Cámara lateral en vivo" : "Todas las cámaras en vivo")
+            if let c = camara.cuadro {
+                Image(uiImage: recorte(c, vista)).resizable().interpolation(.high).scaledToFit()
+                    .id(vista).transition(.opacity)
+                    .accessibilityLabel("\(vista.descripcion) en vivo")
             } else if camara.estado == .sinCamara {
                 Image(systemName: "video.slash.fill").font(.system(size: 42)).foregroundStyle(.white.opacity(0.7)).accessibilityHidden(true)
             } else { ProgressView().controlSize(.large).tint(.ambar) }
@@ -172,20 +208,19 @@ struct EnVivo: View {
 
     private var selector: some View {
         HStack(spacing: 4) {
-            opcion("Completa", "rectangle.split.2x1.fill", false)
-            opcion("Lateral", "arrow.triangle.2.circlepath.camera.fill", true)
+            ForEach(vistas, id: \.self) { opcion($0) }
         }
         .padding(4).modifier(Vidrio(radio: 28))
     }
-    private func opcion(_ t: String, _ icono: String, _ valor: Bool) -> some View {
-        Button { segundaGrande = valor } label: {
-            Label(t, systemImage: icono).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                .foregroundStyle(segundaGrande == valor ? .black : .white)
+    private func opcion(_ v: Vista) -> some View {
+        Button { elegida = v } label: {
+            Label(v.rawValue, systemImage: v.icono).labelStyle(Pegado()).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                .foregroundStyle(vista == v ? .black : .white)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background { if segundaGrande == valor { Capsule().fill(Color.ambar.gradient) } }
+                .background { if vista == v { Capsule().fill(Color.ambar.gradient) } }
         }
         .buttonStyle(Presion())
-        .accessibilityAddTraits(segundaGrande == valor ? .isSelected : [])
+        .accessibilityAddTraits(vista == v ? .isSelected : [])
     }
 
     private var ayuda: some View {
@@ -206,11 +241,17 @@ struct EnVivo: View {
     }
 
     private var acciones: some View {
-        HStack(spacing: 8) {
-            botonWaze
-            chico("Videos", "play.fill") { abrir(URL(string: "https://danielhr3.github.io/dashcam/")!) }
-            chico("Tarjeta", "sdcard.fill") { verTarjeta = true }
-            chico("Spotify", "music.note") { abrir(URL(string: "https://open.spotify.com/")!) }
+        VStack(spacing: 10) {
+            if let t = Caducidad.aviso() {
+                Label(t, systemImage: "clock.badge.exclamationmark").font(.subheadline.weight(.medium)).foregroundStyle(.white)
+                    .padding(14).frame(maxWidth: .infinity, alignment: .leading).modifier(Vidrio(radio: 20))
+            }
+            HStack(spacing: 8) {
+                botonWaze
+                chico("Videos", "play.fill") { abrir(URL(string: "https://danielhr3.github.io/dashcam/")!) }
+                chico("Tarjeta", "sdcard.fill") { verTarjeta = true }
+                chico("Spotify", "music.note") { abrir(URL(string: "https://open.spotify.com/")!) }
+            }
         }
     }
     private var botonWaze: some View {
@@ -236,9 +277,36 @@ struct EnVivo: View {
         .buttonStyle(Presion())
     }
 
-    private func segunda(_ i: UIImage) -> UIImage {
-        guard let c = i.cgImage else { return i }
-        let e = CGFloat(c.width) / 640, z = camara.acomodo.segunda
-        return c.cropping(to: CGRect(x: z.minX * e, y: z.minY * e, width: z.width * e, height: z.height * e)).map { UIImage(cgImage: $0) } ?? i
+    private func recorte(_ i: UIImage, _ v: Vista) -> UIImage {
+        let zona = v == .lateral ? camara.acomodo.lateral : v == .trasera ? camara.acomodo.trasera : nil
+        guard let z = zona, let c = i.cgImage else { return i }
+        let e = CGFloat(c.width) / 640
+        guard let r = c.cropping(to: CGRect(x: z.minX * e, y: z.minY * e, width: z.width * e, height: z.height * e)) else { return i }
+        return UIImage(cgImage: v == .trasera && espejo ? Self.volteada(r) : r)
+    }
+    private static func volteada(_ g: CGImage) -> CGImage {
+        guard let c = CGContext(data: nil, width: g.width, height: g.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return g }
+        c.translateBy(x: CGFloat(g.width), y: 0); c.scaleBy(x: -1, y: 1)
+        c.draw(g, in: CGRect(x: 0, y: 0, width: g.width, height: g.height))
+        return c.makeImage() ?? g
+    }
+}
+
+private struct Pegado: LabelStyle {
+    func makeBody(configuration c: Configuration) -> some View { HStack(spacing: 5) { c.icon; c.title } }
+}
+
+/// Con la firma gratuita de Apple la app dura 7 días. Avisa desde dos días antes.
+enum Caducidad {
+    static let fecha: Date? = {
+        guard let u = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"), let d = try? Data(contentsOf: u),
+              let a = d.range(of: Data("<?xml".utf8)), let b = d.range(of: Data("</plist>".utf8), in: a.lowerBound..<d.endIndex),
+              let p = try? PropertyListSerialization.propertyList(from: d[a.lowerBound..<b.upperBound], format: nil) as? [String: Any] else { return nil }
+        return p["ExpirationDate"] as? Date
+    }()
+    static func aviso(_ hoy: Date = .now) -> String? {
+        guard let fecha, fecha > hoy, fecha.timeIntervalSince(hoy) < 2 * 86_400 else { return nil }
+        let cuando = fecha.formatted(.dateTime.weekday(.wide).hour().minute().locale(Locale(identifier: "es_MX")))
+        return "La app deja de abrir el \(cuando). Conecta tu equipo a la Mac para renovarla."
     }
 }
