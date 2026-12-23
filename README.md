@@ -14,3 +14,5 @@ Con la Mac conectada al WiFi de la cámara:
 Nunca borra ni formatea la tarjeta. Pruebas: `cd mac && python3 test_dashcam.py`
 
 Protocolo documentado gracias a [ActionCamWifi](https://github.com/coldoon11/ActionCamWifi) y [cammac-studio](https://github.com/henriqueCIC/cammac-studio).
+
+Tipografía: [Overpass](https://github.com/RedHatOfficial/Overpass), licencia SIL OFL (`OFL.txt`).

@@ -1,75 +1,128 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-MX">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Dashcam</title>
-<meta name="description" content="Estado, videos y guía rápida de la dashcam">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' blob:; connect-src 'self' https://www.googleapis.com; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="theme-color" content="#14181b"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="Videos, respaldo y ayuda de la dashcam">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' blob:; connect-src 'self' https://www.googleapis.com; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b5d43"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Dashcam">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<link rel="preload" href="overpass.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<header><h1>Dashcam</h1><p id="resumen">Sin estado cargado</p></header>
 <main>
-<section aria-labelledby="t2" id="consola">
-  <h2 id="t2">Videos</h2>
-  <video id="v" controls playsinline preload="metadata" hidden></video>
-  <p id="vNombre" class="nota" role="status"></p>
-  <div id="mandos" class="mandos" hidden>
-    <button id="ant" type="button">Anterior</button><button id="otra" type="button">Otra cámara</button><button id="sig" type="button">Siguiente</button>
+
+<div class="vista" id="vVideos">
+  <header class="escena" id="escena">
+    <svg viewBox="0 0 390 330" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <rect class="cielo" width="390" height="330"/>
+      <path class="cerro1" d="M0 196 48 158l34 20 52-46 46 38 40-24 58 44 44-30 68 40v60H0z"/>
+      <path class="cerro2" d="M0 214 70 186l62 20 70-14 74 18 58-22 56 20v50H0z"/>
+      <rect class="llano" y="212" width="390" height="118"/>
+      <path class="asfalto" d="M184 212h22l214 118H-30z"/>
+      <path class="orilla" d="M184 212h1.6L-8 330h-14zM204.4 212h1.6l206 118h-14z"/>
+      <g class="rayas"><path d="M194.6 216h.8l.5 7h-1.8zM193.9 228h2.2l.9 12h-4zM192.6 248h4.8l1.6 19h-8zM190.4 279h9.2l3.4 51h-16z"/></g>
+    </svg>
+    <div class="senal"><h1>Dashcam</h1><p id="resumen">Elige tus videos para empezar</p></div>
+  </header>
+  <div id="reproductor" hidden>
+    <video id="v" controls playsinline preload="metadata"></video>
+    <div class="camaras" role="group" aria-label="Cámara">
+      <button type="button" data-cam="A">Principal</button><button type="button" data-cam="B">Secundaria</button>
+    </div>
   </div>
-  <div id="filtros" class="filtros" hidden>
-    <label>Día <select id="dia"></select></label>
-    <label>Cámara <select id="serie"><option value="">Todas</option><option value="A">Principal</option><option value="B">Secundaria</option></select></label>
+  <div class="cuerpo">
+    <p id="vNombre" class="titulo" role="status"></p>
+    <div id="mandos" class="mandos" hidden>
+      <button id="ant" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M19 5 9 12l10 7z"/></svg>Anterior</button>
+      <button id="sig" type="button">Siguiente<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14M5 5l10 7-10 7z"/></svg></button>
+    </div>
+    <div id="jornada" hidden>
+      <div class="fila"><label for="dia">Día</label><select id="dia"></select></div>
+      <div id="camino" class="camino" aria-hidden="true"><div id="rayas"></div></div>
+      <div id="horas" class="horas" aria-hidden="true"></div>
+      <h2 id="cuantos"></h2>
+      <ul id="lista" class="lista"></ul>
+    </div>
+    <button id="conectar" class="boton" type="button" hidden>Conectar mi Drive</button>
+    <p id="permiso" class="nota" hidden>Google te pedirá permiso para leer todo tu Drive, porque no permite elegir una sola carpeta. La app solo busca en Dashcam y no puede cambiar ni borrar nada. El permiso se olvida al cerrar la app.</p>
+    <label class="boton" id="elegir"><span>Elegir videos</span><input id="fVideo" type="file" multiple accept="video/mp4,video/quicktime,.json,application/json"></label>
+    <p class="nota" id="comoElegir">En el iPhone: Explorar, Google Drive, carpeta Dashcam. Entra a un día y selecciona varios videos a la vez.</p>
+    <p class="nota">Tus videos no se suben ni se publican.</p>
   </div>
-  <ul id="lista" class="lista"></ul>
-  <button id="conectar" class="boton" type="button" hidden>Conectar mi Drive</button>
-  <label class="boton sec">Elegir videos del celular o Drive<input id="fVideo" type="file" multiple accept="video/mp4,video/quicktime"></label>
-  <p class="nota">Los videos son privados. Esta página no los sube ni los publica.</p>
-</section>
-<section aria-labelledby="t7">
-  <h2 id="t7">En el auto</h2>
-  <a class="boton" href="https://waze.com/ul" target="_blank" rel="noopener">Abrir Waze</a>
-  <a class="boton" href="https://open.spotify.com/" target="_blank" rel="noopener">Abrir Spotify</a>
-  <p class="nota">Video en vivo: une el iPhone al WiFi de la cámara y abre Viidure. Hazlo con el auto detenido.</p>
-</section>
-<section aria-labelledby="t1">
-  <h2 id="t1">Respaldo</h2>
-  <div id="estado"><p>Abre <b>estado.json</b> desde la carpeta Dashcam de tu Drive para ver qué se respaldó y si hubo cortes.</p></div>
-  <label class="boton sec">Abrir estado.json<input id="fEstado" type="file" accept=".json,application/json"></label>
-</section>
-<section aria-labelledby="t3">
-  <h2 id="t3">Revisar las 3 cámaras</h2>
-  <ul class="checks" id="checks">
-    <li><label><input type="checkbox"> Frontal: se ve el camino</label></li>
-    <li><label><input type="checkbox"> Cabina: se ven los asientos</label></li>
-    <li><label><input type="checkbox"> Trasera: se ve tu mano al pasarla enfrente</label></li>
-    <li><label><input type="checkbox"> El video de la trasera aparece guardado</label></li>
-    <li><label><input type="checkbox"> El contador llega a 03:00 en el auto</label></li>
-  </ul>
-</section>
-<section aria-labelledby="t4">
-  <h2 id="t4">¿Se corta o se traba?</h2>
-  <ol>
-    <li>Quítala de la computadora. Por USB se corta cada pocos segundos.</li>
-    <li>Usa un cargador de encendedor de 5 V y 2 A o más. El USB del estéreo puede no alcanzar.</li>
-    <li>Cambia el cable.</li>
-    <li>Desconecta la cámara trasera y prueba otra vez.</li>
-    <li>Prueba otra microSD. Respalda antes de formatear, porque formatear borra todo.</li>
-  </ol>
-</section>
-<section aria-labelledby="t5">
-  <h2 id="t5">Ajustes recomendados</h2>
-  <dl><div><dt>Grabación en bucle</dt><dd>3 min</dd></div><div><dt>Resolución</dt><dd>1080P</dd></div><div><dt>Detección de movimiento</dt><dd>Apagada</dd></div><div><dt>WDR</dt><dd>Encendido</dd></div><div><dt>Antiparpadeo</dt><dd>60 Hz</dd></div><div><dt>Clave del WiFi</dt><dd>Cambia la de fábrica</dd></div></dl>
-  <p class="nota">Se cambian en Viidure, con el iPhone conectado al WiFi de la cámara.</p>
-</section>
-<section id="instalar" aria-labelledby="t6">
-  <h2 id="t6">Instalar en el iPhone</h2>
-  <p>En Safari toca <b>Compartir</b> y luego <b>Agregar a inicio</b>.</p>
-</section>
+</div>
+
+<div class="vista auto" id="vAuto" hidden>
+  <div class="cuerpo">
+    <h1>En el auto</h1>
+    <a class="placa" href="https://waze.com/ul" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>Abrir Waze</a>
+    <a class="placa" href="https://open.spotify.com/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="16" r="2.500"/></svg>Abrir Spotify</a>
+    <h2>Ver la cámara en vivo</h2>
+    <p class="alerta">Solo con el auto detenido.</p>
+    <ol>
+      <li>En Ajustes, Wi-Fi, elige la red que empieza con ActionCam.</li>
+      <li>Abre la app Viidure y toca Conectar la cámara.</li>
+      <li>Al terminar, regresa a tu red normal.</li>
+    </ol>
+  </div>
+</div>
+
+<div class="vista" id="vRespaldo" hidden>
+  <div class="cuerpo">
+    <h1>Respaldo</h1>
+    <div id="estado"><p>Aquí verás qué días están guardados en tu Drive y si la cámara tuvo cortes.</p></div>
+    <label class="boton"><span>Abrir reporte</span><input id="fEstado" type="file" accept=".json,application/json"></label>
+    <p class="nota">El reporte es el archivo estado.json, dentro de la carpeta Dashcam de tu Drive.</p>
+    <h2>Guardar videos nuevos</h2>
+    <ol>
+      <li>Detén la grabación con OK, apaga la cámara y saca la microSD.</li>
+      <li>Conéctala a la Mac con un lector.</li>
+      <li>Abre Respaldar.command, en la carpeta del proyecto dashcam.</li>
+      <li>Espera a que Google Drive termine de subir.</li>
+    </ol>
+    <p class="nota">La tarjeta no se borra. Los clips de menos de 10 segundos no se copian.</p>
+  </div>
+</div>
+
+<div class="vista" id="vAyuda" hidden>
+  <div class="cuerpo">
+    <h1>Ayuda</h1>
+    <details open><summary>Se corta o se traba</summary>
+      <ol>
+        <li>Si está conectada a una computadora, desconéctala. Ahí se corta cada pocos segundos.</li>
+        <li>Mira el contador en el auto: debe pasar de 00:03 y llegar a 03:00.</li>
+        <li>Si se corta en el auto, cambia el cable y luego el cargador por uno de 5 V y 2 A.</li>
+        <li>Desconecta la cámara trasera y prueba otra vez.</li>
+        <li>Prueba otra microSD. Respalda antes de formatear, porque formatear borra todo.</li>
+      </ol></details>
+    <details><summary>Revisar las cámaras</summary>
+      <ul class="checks" id="checks">
+        <li><label><input type="checkbox"> Frontal: se ve el camino</label></li>
+        <li><label><input type="checkbox"> Cabina: se ven los asientos</label></li>
+        <li><label><input type="checkbox"> Trasera: se ve tu mano al pasarla enfrente</label></li>
+        <li><label><input type="checkbox"> El video de la trasera aparece guardado</label></li>
+        <li><label><input type="checkbox"> El contador llega a 03:00 en el auto</label></li>
+      </ul></details>
+    <details><summary>Ajustes recomendados</summary>
+      <dl><div><dt>Grabación en bucle</dt><dd>3 min</dd></div><div><dt>Resolución</dt><dd>1080P</dd></div><div><dt>Detección de movimiento</dt><dd>Apagada</dd></div><div><dt>WDR</dt><dd>Encendido</dd></div><div><dt>Antiparpadeo</dt><dd>60 Hz</dd></div><div><dt>Clave del WiFi</dt><dd>Cambia la de fábrica</dd></div></dl>
+      <p class="nota">Se cambian en Viidure, con el iPhone en el WiFi de la cámara.</p></details>
+    <details><summary>La pila de la cámara</summary>
+      <p>Sin pila, la cámara solo graba con corriente y puede perder el último video al apagar el auto. Si la carcasa se abomba, deja de usarla.</p></details>
+    <details id="instalar"><summary>Instalar en el iPhone</summary>
+      <p>En Safari toca Compartir y luego Agregar a inicio.</p></details>
+  </div>
+</div>
 </main>
+
+<nav aria-label="Secciones">
+  <button type="button" data-vista="vVideos" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>Videos</button>
+  <button type="button" data-vista="vAuto"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.500"/><path d="M3.500 10.500 9.700 11.500M20.500 10.500 14.300 11.500M12 14.500V21"/></svg>En el auto</button>
+  <button type="button" data-vista="vRespaldo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4.500 4.500 0 0 1-.500-9A6 6 0 0 1 18 10.500a3.800 3.800 0 0 1-.500 7.500zM12 16v-5m-2.200 2L12 10.800 14.200 13"/></svg>Respaldo</button>
+  <button type="button" data-vista="vAyuda"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.700.300-1 .800-1 1.700M12 16.800v.200"/></svg>Ayuda</button>
+</nav>
 <script src="config.js"></script>
 <script src="app.js"></script>
 <script src="consola.js"></script>
