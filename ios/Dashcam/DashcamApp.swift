@@ -14,6 +14,7 @@ extension Color {
 
 struct EnVivo: View {
     @StateObject private var camara = CamaraVivo()
+    @StateObject private var flotante = Flotante()
     @State private var segundaGrande = false
     @Environment(\.scenePhase) private var fase
     @Environment(\.openURL) private var abrir
@@ -35,9 +36,15 @@ struct EnVivo: View {
         .preferredColorScheme(.dark)
         .animation(quieto ? nil : .snappy(duration: 0.35), value: segundaGrande)
         .animation(quieto ? nil : .easeOut(duration: 0.3), value: camara.estado)
+        .onReceive(camara.$cuadro) { c in
+            if let c { flotante.mostrar(verSegunda ? segunda(c) : c) } else if flotante.activa { flotante.sinSenal() }
+        }
+        .onAppear {
+            flotante.preparar()
+            flotante.alCerrar = { if UIApplication.shared.applicationState == .background { camara.detener() } }
+        }
         .onChange(of: fase, initial: true) { _, f in
-            // Se suelta la cámara al salir, para que Viidure u otra app pueda usarla.
-            if f == .active { camara.iniciar() } else if f == .background { camara.detener() }
+            if f == .active { camara.iniciar() } else if f == .background { soltarSiNoFlota() }
             UIApplication.shared.isIdleTimerDisabled = f == .active
         }
     }
@@ -45,6 +52,21 @@ struct EnVivo: View {
     /// Por cable no se sabe si la imagen trae las dos cámaras, así que se muestra completa.
     private var hayDos: Bool { imagenes != nil && !camara.porCable }
     private var verSegunda: Bool { segundaGrande && !camara.porCable }
+
+    /// Al salir se suelta la cámara, para que Viidure u otra app pueda usarla, salvo que siga en la ventanita.
+    private func soltarSiNoFlota() {
+        let t = UIApplication.shared.beginBackgroundTask()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            if UIApplication.shared.applicationState == .background, !flotante.activa { camara.detener() }
+            UIApplication.shared.endBackgroundTask(t)
+        }
+    }
+
+    /// Abre Waze donde se quedó, con la cámara flotando encima si hay video.
+    private func irAWaze() {
+        let ir = { abrir(URL(string: "waze://")!) { si in if !si { abrir(URL(string: "https://waze.com/ul")!) } } }
+        if camara.estado == .viendo { flotante.abrir(ir) } else { ir() }
+    }
 
     // MARK: Acomodos
     private func apilada(_ ancho: CGFloat, _ alto: CGFloat) -> some View {
@@ -118,6 +140,7 @@ struct EnVivo: View {
     private var pantalla: some View {
         ZStack {
             Color.black
+            CapaVideo(capa: flotante.capa).accessibilityHidden(true)
             if let (toda, dos) = imagenes {
                 Image(uiImage: verSegunda ? dos : toda).resizable().interpolation(.high).scaledToFit()
                     .id(verSegunda).transition(.opacity)
@@ -170,12 +193,12 @@ struct EnVivo: View {
     }
 
     @ViewBuilder private var accesos: some View {
-        acceso("Videos", "play.rectangle.fill", "https://danielhr3.github.io/dashcam/")
-        acceso("Waze", "location.fill", "https://waze.com/ul")
-        acceso("Spotify", "music.note", "https://open.spotify.com/")
+        acceso("Videos", "play.rectangle.fill") { abrir(URL(string: "https://danielhr3.github.io/dashcam/")!) }
+        acceso("Waze", "location.fill", irAWaze)
+        acceso("Spotify", "music.note") { abrir(URL(string: "https://open.spotify.com/")!) }
     }
-    private func acceso(_ t: String, _ icono: String, _ url: String) -> some View {
-        Button { abrir(URL(string: url)!) } label: {
+    private func acceso(_ t: String, _ icono: String, _ accion: @escaping () -> Void) -> some View {
+        Button(action: accion) {
             VStack(spacing: 7) {
                 Image(systemName: icono).font(.title2).frame(height: 26).accessibilityHidden(true)
                 Text(t).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
