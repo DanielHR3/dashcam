@@ -1,0 +1,7 @@
+__pycache__/
+.DS_Store
+*.avi
+*.AVI
+*.mov
+*.mp4
+estado.json

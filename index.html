@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dashcam</title>
+<meta name="description" content="Estado, videos y guía rápida de la dashcam">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src blob:; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#14181b"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Dashcam">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header><h1>Dashcam</h1><p id="resumen">Sin estado cargado</p></header>
+<main>
+<section aria-labelledby="t1">
+  <h2 id="t1">Respaldo</h2>
+  <div id="estado"><p>Abre <b>estado.json</b> desde la carpeta Dashcam de tu Drive para ver qué se respaldó y si hubo cortes.</p></div>
+  <label class="boton sec">Abrir estado.json<input id="fEstado" type="file" accept=".json,application/json"></label>
+</section>
+<section aria-labelledby="t2">
+  <h2 id="t2">Videos</h2>
+  <video id="v" controls playsinline hidden></video><p id="vNombre" class="nota"></p>
+  <a class="boton" href="https://drive.google.com/drive/search?q=Dashcam" target="_blank" rel="noopener">Ver videos en Drive</a>
+  <label class="boton sec">Abrir un video del celular<input id="fVideo" type="file" accept="video/mp4,video/quicktime"></label>
+  <p class="nota">Los videos son privados. Esta página no los sube ni los guarda.</p>
+</section>
+<section aria-labelledby="t3">
+  <h2 id="t3">Revisar las 3 cámaras</h2>
+  <ul class="checks" id="checks">
+    <li><label><input type="checkbox"> Frontal: se ve el camino</label></li>
+    <li><label><input type="checkbox"> Cabina: se ven los asientos</label></li>
+    <li><label><input type="checkbox"> Trasera: se ve tu mano al pasarla enfrente</label></li>
+    <li><label><input type="checkbox"> El video de la trasera aparece guardado</label></li>
+    <li><label><input type="checkbox"> El contador llega a 03:00 en el auto</label></li>
+  </ul>
+</section>
+<section aria-labelledby="t4">
+  <h2 id="t4">¿Se corta o se traba?</h2>
+  <ol>
+    <li>Quítala de la computadora. Por USB se corta cada pocos segundos.</li>
+    <li>Usa un cargador de encendedor de 5 V y 2 A o más. El USB del estéreo puede no alcanzar.</li>
+    <li>Cambia el cable.</li>
+    <li>Desconecta la cámara trasera y prueba otra vez.</li>
+    <li>Prueba otra microSD. Respalda antes de formatear, porque formatear borra todo.</li>
+  </ol>
+</section>
+<section aria-labelledby="t5">
+  <h2 id="t5">Ajustes recomendados</h2>
+  <dl><div><dt>Grabación en bucle</dt><dd>3 min</dd></div><div><dt>Resolución</dt><dd>1080P</dd></div><div><dt>Detección de movimiento</dt><dd>Apagada</dd></div><div><dt>WDR</dt><dd>Encendido</dd></div><div><dt>Antiparpadeo</dt><dd>60 Hz</dd></div><div><dt>Clave del WiFi</dt><dd>Cambia la de fábrica</dd></div></dl>
+  <p class="nota">Se cambian en Viidure, con el iPhone conectado al WiFi de la cámara.</p>
+</section>
+<section id="instalar" aria-labelledby="t6">
+  <h2 id="t6">Instalar en el iPhone</h2>
+  <p>En Safari toca <b>Compartir</b> y luego <b>Agregar a inicio</b>.</p>
+</section>
+</main>
+<script src="app.js"></script>
+</body></html>

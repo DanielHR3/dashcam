@@ -1,0 +1,18 @@
+:root{--f:#f3f4f2;--p:#fff;--t:#181c1f;--s:#5b6469;--l:#d9dddb;--a:#b3261e;--ok:#1d6b43;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--f:#14181b;--p:#1e2427;--t:#eef1ef;--s:#a3adb0;--l:#333b3f;--a:#ff8a7f;--ok:#76d3a0}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--f);color:var(--t);font:17px/1.45 system-ui,sans-serif}
+header{background:#14181b;color:#eef1ef;padding:calc(env(safe-area-inset-top) + 24px) 20px 24px}
+h1{margin:0;font-size:32px;letter-spacing:-.02em}header p{margin:4px 0 0;color:#b9c2c4}
+main{max-width:640px;margin:auto;padding:16px 16px calc(env(safe-area-inset-bottom) + 32px);display:grid;gap:16px}
+section{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:18px;min-width:0}
+h2{font-size:20px;margin:0 0 10px}p{margin:0 0 12px}.nota{color:var(--s);font-size:15px;overflow-wrap:anywhere}.nota:empty{display:none}
+.boton{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:10px;padding:10px 16px;margin:0 0 10px;background:var(--t);color:var(--p);font-weight:600;text-decoration:none;cursor:pointer;position:relative}
+.sec{background:none;color:var(--t);border:1.5px solid var(--s)}
+.boton input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.boton:focus-within,.boton:focus-visible{outline:3px solid #4c8dff;outline-offset:2px}
+video{width:100%;border-radius:8px;background:#000;margin-bottom:8px}
+ol{margin:0;padding-left:22px;display:grid;gap:8px}.checks{list-style:none;margin:0;padding:0}
+.checks label{display:flex;gap:12px;align-items:center;min-height:44px}.checks input{width:22px;height:22px;flex:none;accent-color:var(--ok)}
+dl{margin:0 0 12px}dl div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--l)}dt{color:var(--s)}dd{margin:0;font-weight:600;text-align:right}
+table{width:100%;border-collapse:collapse;margin-bottom:14px;font-variant-numeric:tabular-nums;font-size:15px}th,td{text-align:right;padding:8px 0;border-bottom:1px solid var(--l)}th:first-child,td:first-child{text-align:left}th{color:var(--s);font-weight:500}
+.mal{color:var(--a);font-weight:700}.bien{color:var(--ok);font-weight:700}
