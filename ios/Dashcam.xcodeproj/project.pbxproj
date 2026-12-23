@@ -144,6 +144,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Dashcam;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Para ver tu dashcam conectada por cable USB.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Para centrar el mapa de Waze donde vas.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Para ver el video en vivo de tu dashcam por su WiFi.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -168,6 +169,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Dashcam;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Para ver tu dashcam conectada por cable USB.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Para centrar el mapa de Waze donde vas.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Para ver el video en vivo de tu dashcam por su WiFi.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

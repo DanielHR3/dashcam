@@ -31,7 +31,7 @@ struct EnVivo: View {
             }
             .frame(width: ancho, height: alto)
         }
-        .background { Fondo(imagen: camara.cuadro, avanza: camara.estado == .viendo && !quieto).ignoresSafeArea() }
+        .background { Fondo(imagen: camara.cuadro).ignoresSafeArea() }
         .preferredColorScheme(.dark)
         .animation(quieto ? nil : .snappy(duration: 0.35), value: segundaGrande)
         .animation(quieto ? nil : .easeOut(duration: 0.3), value: camara.estado)
@@ -48,43 +48,42 @@ struct EnVivo: View {
 
     // MARK: Acomodos
     private func apilada(_ ancho: CGFloat, _ alto: CGFloat) -> some View {
-        let margen: CGFloat = ancho > 600 ? 32 : 16
-        return ScrollView { VStack(spacing: 16) {
-            letrero
-            principal
-            if hayDos {
-                HStack(alignment: .center, spacing: 16) {
-                    miniatura.frame(width: (ancho - margen * 2) * 0.46)
-                    explicacion
-                }
-            } else if camara.estado == .sinCamara { ayuda }
-            Spacer(minLength: 0)
-            aviso
-            HStack(spacing: 12) { accesos }
+        ScrollView {
+            VStack(spacing: 14) {
+                letrero
+                principal
+                if camara.estado == .sinCamara { ayuda }
+                MapaWaze().frame(minHeight: 220, maxHeight: .infinity)
+                aviso
+                HStack(spacing: 12) { accesos }
+            }
+            .padding(.horizontal, ancho > 600 ? 32 : 16).padding(.vertical, 12).frame(minHeight: alto)
         }
-        .padding(.horizontal, margen).padding(.vertical, 12).frame(minHeight: alto) }
         .scrollBounceBehavior(.basedOnSize)
     }
 
     private func columnas(_ ancho: CGFloat) -> some View {
-        HStack(alignment: .top, spacing: 24) {
-            VStack(spacing: 20) { principal; aviso }.frame(maxHeight: .infinity)
+        HStack(spacing: 20) {
+            MapaWaze().frame(maxHeight: .infinity)
             VStack(spacing: 16) {
                 letrero
-                if hayDos { miniatura; explicacion } else if camara.estado == .sinCamara { ayuda }
+                principal
+                if camara.estado == .sinCamara { ayuda }
                 Spacer(minLength: 0)
-                accesos
+                aviso
+                HStack(spacing: 12) { accesos }
             }
-            .frame(width: min(340, ancho * 0.31))
+            .frame(width: ancho * 0.44)
         }
-        .padding(24)
+        .padding(20)
     }
 
     private var completa: some View {
-        ZStack(alignment: .bottomTrailing) {
-            principal.frame(maxWidth: .infinity, maxHeight: .infinity)
-            if hayDos { miniatura.frame(width: 170).padding(12) }
+        HStack(spacing: 12) {
+            MapaWaze().frame(maxHeight: .infinity)
+            principal.containerRelativeFrame(.horizontal) { a, _ in a * 0.56 }
         }
+        .padding(.vertical, 10)
     }
 
     // MARK: Piezas
@@ -109,7 +108,14 @@ struct EnVivo: View {
         }
     }
 
+    /// Al tocarla cambia entre las dos imágenes.
     private var principal: some View {
+        Button { if hayDos { segundaGrande.toggle() } } label: { pantalla }
+            .buttonStyle(Presion())
+            .accessibilityHint(hayDos ? "Toca para cambiar de cámara" : "")
+    }
+
+    private var pantalla: some View {
         ZStack {
             Color.black
             if let (toda, dos) = imagenes {
@@ -124,27 +130,13 @@ struct EnVivo: View {
         .overlay(alignment: .topLeading) {
             if hayDos { etiqueta(segundaGrande ? "Segunda" : "Enfrente").padding(12) }
         }
-        .modifier(Parabrisas(radio: 22))
-    }
-
-    private var miniatura: some View {
-        Button { segundaGrande.toggle() } label: {
-            ZStack {
-                Color.black
-                if let (toda, dos) = imagenes { Image(uiImage: segundaGrande ? toda : dos).resizable().scaledToFit() }
+        .overlay(alignment: .bottomTrailing) {
+            if hayDos {
+                Image(systemName: "arrow.triangle.2.circlepath").font(.headline).foregroundStyle(.white)
+                    .frame(width: 44, height: 44).background(.black.opacity(0.62), in: .circle).padding(8)
             }
-            .aspectRatio(16 / 9.75, contentMode: .fit)
-            .overlay(alignment: .bottomLeading) { etiqueta(segundaGrande ? "Enfrente" : "Segunda").padding(8) }
-            .modifier(Parabrisas(radio: 14))
         }
-        .buttonStyle(Presion())
-        .accessibilityLabel(segundaGrande ? "Ver en grande la de enfrente" : "Ver en grande la segunda cámara")
-    }
-
-    private var explicacion: some View {
-        Label("Toca la imagen chica para verla en grande", systemImage: "arrow.up.left.and.arrow.down.right")
-            .font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.88))
-            .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(Parabrisas(radio: 22))
     }
 
     private func etiqueta(_ t: String) -> some View {
