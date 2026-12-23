@@ -36,5 +36,12 @@ class T(unittest.TestCase):
         for g, k, x in ((3, 8, b"\1\0"), (3, 7, b"\1\0"), (5, 0, b""), (4, 1, b"\x07\x02\0\0\1\0")):
             with self.assertRaises(ValueError): c._enviar(g, k, x)
 
+    def test_lista_con_numeros_repetidos(self):
+        def e(num, seg): return b"A" + num.to_bytes(2, "little") + bytes([26, 1, 2, 3, 4, seg]) + (50).to_bytes(4, "little")
+        tandas = [b"\2" + e(1, 0) + e(2, 1), b"\1" + e(1, 9)]
+        c = Camara.__new__(Camara)
+        c.pedir = lambda g, k, x=b"": b"\3\0" if k == 2 else tandas.pop(0)
+        self.assertEqual([f["num"] for f in c.archivos()], [1, 2, 1])
+
 
 unittest.main()

@@ -21,13 +21,6 @@ $('#fEstado').onchange = async ev => {
   catch { $('#estado').replaceChildren(nodo('p', 'Ese archivo no es el estado.json de la dashcam.', 'mal')); }
   ev.target.value = '';
 };
-let url;
-$('#fVideo').onchange = ev => {
-  const f = ev.target.files[0]; if (!f) return;
-  if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(f);
-  $('#v').src = url; $('#v').hidden = false; $('#vNombre').textContent = f.name;
-};
-$('#v').onerror = () => { $('#vNombre').textContent = 'No se pudo abrir ese video. Usa los MP4 de la carpeta Dashcam.'; };
 const cajas = [...document.querySelectorAll('#checks input')], marcas = (leer('checks') || '').split('');
 cajas.forEach((c, i) => { c.checked = marcas[i] === '1'; c.onchange = () => guardar('checks', cajas.map(x => +x.checked).join('')); });
 const previo = leer('estado'); if (previo) try { pintar(JSON.parse(previo)); } catch {}

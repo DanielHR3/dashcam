@@ -69,17 +69,19 @@ class Camara:
 
     def archivos(self):
         n = struct.unpack("<H", self.pedir(3, 2)[:2])[0]
-        r, ultimo, primero = {}, 0, 1
-        while len(r) < n:
+        r, ultimo, primero, vistos = {}, 0, 1, 0
+        while vistos < n:  # pedir de más deja muda a la cámara
             d = self.pedir(3, 3, struct.pack("<BH", primero, ultimo))
             if not d or not d[0]:
                 break
             ancho, antes = (len(d) - 1) // d[0], len(r)
+            vistos += d[0]
             for j in range(d[0]):
                 e = d[1 + j * ancho:1 + (j + 1) * ancho]
                 ultimo = struct.unpack("<H", e[1:3])[0]
-                r[(e[0], ultimo)] = {"tipo": chr(e[0]), "num": ultimo, "kb": struct.unpack("<I", e[9:13])[0],
+                clip = {"tipo": chr(e[0]), "num": ultimo, "kb": struct.unpack("<I", e[9:13])[0],
                                      "fecha": "20%02d-%02d-%02d %02d:%02d:%02d" % tuple(e[3:9])}
+                r[(e[0], ultimo, clip["fecha"])] = clip
             primero = 0
             if len(r) == antes:
                 break
