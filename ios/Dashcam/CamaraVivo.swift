@@ -2,13 +2,14 @@ import Foundation
 import UIKit
 
 /// Video en vivo de la dashcam (Generalplus): RTSP por TCP 8080 y cuadros JPEG por RTP/UDP.
-/// Solo mira: no graba, no cambia ajustes ni toca la tarjeta.
+/// No cambia ajustes ni toca la tarjeta. Solo puede volver a poner a grabar la cámara, si se le pide.
 @MainActor
 final class CamaraVivo: ObservableObject {
     enum Estado: Equatable { case detenida, buscando, viendo, sinCamara }
     @Published private(set) var cuadro: UIImage?
     @Published private(set) var estado: Estado = .detenida
     @Published private(set) var porCable = false
+    @Published private(set) var grabacion = Grabacion.desconocida
     @Published private(set) var acomodo = Acomodo(rawValue: UserDefaults.standard.string(forKey: "acomodo") ?? "") ?? .recuadro
     private var cuenta = 0, votos = 0
     private var tarea: Lector?
@@ -26,7 +27,7 @@ final class CamaraVivo: ObservableObject {
         c.alCuadro = { [weak self, weak c] imagen in
             DispatchQueue.main.async {
                 guard let self, let c, self.cable === c else { return }
-                if !self.porCable { self.tarea?.cancelar(); self.tarea = nil; self.porCable = true }
+                if !self.porCable { self.tarea?.cancelar(); self.tarea = nil; self.grabacion = .desconocida; self.porCable = true }
                 self.cuadro = imagen; self.estado = .viendo
             }
         }
@@ -51,10 +52,16 @@ final class CamaraVivo: ObservableObject {
                 self.cuadro = imagen; self.estado = .viendo
             }
         }
+        lector.alGrabar = { [weak self, weak lector] g in
+            DispatchQueue.main.async {
+                guard let self, let lector, self.tarea === lector, self.grabacion != g else { return }
+                self.grabacion = g
+            }
+        }
         lector.alFallar = { [weak self, weak lector] in
             DispatchQueue.main.async {
                 guard let self, let lector, self.tarea === lector else { return }
-                self.cuadro = nil; self.estado = .sinCamara
+                self.cuadro = nil; self.grabacion = .desconocida; self.estado = .sinCamara
             }
         }
         tarea = lector
@@ -73,8 +80,11 @@ final class CamaraVivo: ObservableObject {
     func detener() {
         tarea?.cancelar(); tarea = nil
         cable?.detener(); cable = nil
-        porCable = false; cuadro = nil; estado = .detenida
+        porCable = false; cuadro = nil; grabacion = .desconocida; estado = .detenida
     }
+
+    /// Vuelve a poner a grabar la cámara. Si ya graba, no hace nada.
+    func grabar() { tarea?.grabar() }
 }
 
 /// Une los paquetes RTP de un cuadro. Descarta el cuadro si falta algún paquete.
@@ -98,14 +108,17 @@ struct Armador {
 final class Lector: @unchecked Sendable {
     var alCuadro: (UIImage) -> Void = { _ in }
     var alFallar: () -> Void = {}
+    var alGrabar: (Grabacion) -> Void = { _ in }
     private let host: String
     private let candado = NSLock()
-    private var fin = false
+    private var fin = false, porGrabar = false
     private var cancelado: Bool { candado.lock(); defer { candado.unlock() }; return fin }
     private struct Falla: Error {}
 
     init(host: String) { self.host = host }
     func cancelar() { candado.lock(); fin = true; candado.unlock() }
+    func grabar() { candado.lock(); porGrabar = true; candado.unlock() }
+    private func tomarGrabar() -> Bool { candado.lock(); defer { porGrabar = false; candado.unlock() }; return porGrabar }
 
     func correr() {
         while !cancelado {
@@ -148,13 +161,25 @@ final class Lector: @unchecked Sendable {
         _ = try pedir("PLAY", url + "/", "Session: \(id)\r\nRange: npt=0.000-\r\n")
 
         var armador = Armador(), caja = [UInt8](repeating: 0, count: 65536), ultimo = Date()
+        var vigia = Vigia(), antes = Grabacion.desconocida; _ = tomarGrabar()
         while !cancelado {
             let k = recv(udp, &caja, caja.count, 0)
             if k > 0, let jpg = armador.agregar(Data(caja[0..<k])), let i = UIImage(data: jpg)?.preparingForDisplay() {
                 ultimo = Date(); alCuadro(i)
             }
             if Date().timeIntervalSince(ultimo) > 4 { throw Falla() }
+            vigilar(control, &vigia)
+            if vigia.estado != antes { antes = vigia.estado; alGrabar(antes) }
         }
+    }
+
+    private func vigilar(_ control: Int32, _ v: inout Vigia) {
+        if tomarGrabar() { v.pedirGrabar() }
+        var c = [UInt8](repeating: 0, count: 512)
+        let k = recv(control, &c, c.count, MSG_DONTWAIT)
+        if k == 0 { v.cerrado() }
+        if k > 0, let o = v.llego(Array(c[0..<k])) { try? mandar(control, o) }
+        if let o = v.turno() { try? mandar(control, o) }
     }
 
     // MARK: Red
@@ -188,7 +213,7 @@ final class Lector: @unchecked Sendable {
         }
         return r
     }
-    /// Solo manda dos órdenes: saludo (5) y modo cámara (0).
+    /// Para abrir el video manda dos órdenes: saludo (5) y modo cámara (0).
     private func orden(_ s: Int32, _ cual: UInt8, _ datos: [UInt8]) throws {
         try mandar(s, Array("GPSOCKET".utf8) + [1, 0, 0, cual] + datos)
         let r = try leer(s, 14)  // GPSOCKET, tipo, grupo, orden, largo o error

@@ -30,6 +30,7 @@ struct EnVivo: View {
     @StateObject private var tarjeta = ModeloTarjeta()
     @State private var verTarjeta = UserDefaults.standard.bool(forKey: "abrirTarjeta")  // -abrirTarjeta 1 al probar
     @State private var elegida = Vista.trasera  // sin trasera conectada se ve la completa
+    @State private var intento: Date?
     @AppStorage("espejo") private var espejo = false
     @Environment(\.scenePhase) private var fase
     @Environment(\.openURL) private var abrir
@@ -50,7 +51,7 @@ struct EnVivo: View {
         .animation(quieto ? nil : .snappy(duration: 0.35), value: vista)
         .animation(quieto ? nil : .easeOut(duration: 0.3), value: camara.estado)
         .onReceive(camara.$cuadro) { c in
-            if let c { flotante.mostrar(recorte(c, vista)) } else if flotante.activa { flotante.sinSenal() }
+            if let c { flotante.mostrar(camara.grabacion == .no ? conAviso(recorte(c, vista)) : recorte(c, vista)) } else if flotante.activa { flotante.sinSenal() }
         }
         .onChange(of: camara.estado) { _, e in
             if e == .viendo, !camara.porCable, !flotante.activa, fase == .active { tarjeta.limpiezaSemanal(camara) }
@@ -173,7 +174,35 @@ struct EnVivo: View {
         Button { if hayVarias { siguiente() } } label: { pantalla }
             .buttonStyle(Presion())
             .accessibilityHint(hayVarias ? "Toca para cambiar de cámara" : "")
+            .overlay(alignment: .bottom) { if camara.grabacion == .no, !tarjeta.ocupada { avisoGrabacion.padding(10) } }
             .overlay(alignment: .topTrailing) { if hayVarias, vista == .trasera { botonEspejo.padding(10) } }
+    }
+
+    private var avisoGrabacion: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
+            Text(intento == nil ? "La cámara no está grabando" : "Sigue sin grabar. Revisa la tarjeta.").font(.subheadline.weight(.bold)).minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+            Button {
+                camara.grabar()
+                Task { try? await Task.sleep(for: .seconds(9)); intento = camara.grabacion == .no ? .now : nil }
+            } label: {
+                Text("Grabar").font(.subheadline.weight(.bold)).foregroundStyle(.black).padding(.horizontal, 14).frame(minHeight: 44).background(.white, in: .capsule)
+            }
+            .buttonStyle(Presion())
+        }
+        .foregroundStyle(.white).padding(.leading, 14).padding(6).background(Color(red: 0.76, green: 0.1, blue: 0.08), in: .rect(cornerRadius: 24, style: .continuous))
+        .onDisappear { intento = nil }
+    }
+    /// En la ventanita no hay botones, así que el aviso va pintado sobre la imagen.
+    private func conAviso(_ i: UIImage) -> UIImage {
+        let t = CGSize(width: 640, height: 640 * i.size.height / max(1, i.size.width)), f = UIGraphicsImageRendererFormat(); f.scale = 1
+        return UIGraphicsImageRenderer(size: t, format: f).image { c in
+            i.draw(in: CGRect(origin: .zero, size: t))
+            UIColor(red: 0.76, green: 0.1, blue: 0.08, alpha: 1).setFill(); c.fill(CGRect(x: 0, y: t.height - 76, width: t.width, height: 76))
+            let s = NSAttributedString(string: "NO ESTÁ GRABANDO", attributes: [.font: UIFont.boldSystemFont(ofSize: 48), .foregroundColor: UIColor.white])
+            s.draw(at: CGPoint(x: (t.width - s.size().width) / 2, y: t.height - 38 - s.size().height / 2))
+        }
     }
 
     /// Voltea la trasera para verla como en un retrovisor; también en la ventanita.
@@ -228,7 +257,9 @@ struct EnVivo: View {
     private var textoEstado: String {
         if tarjeta.ocupada { return "Limpiando la tarjeta…" }
         return switch camara.estado {
-        case .viendo: camara.porCable ? "En vivo por cable" : "En vivo"
+        case .viendo:
+            if case .si(let s) = camara.grabacion { "Grabando \(s / 60):\(String(format: "%02d", s % 60))" }
+            else { camara.porCable ? "En vivo por cable" : "En vivo" }
         case .sinCamara: "No encuentro la cámara"
         default: "Buscando la cámara…"
         }
