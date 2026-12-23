@@ -26,12 +26,14 @@ enum Limpieza {
     }
 }
 
-/// Lista y borra videos de la microSD por WiFi. No formatea, no cambia ajustes y no toca el programa de la cámara.
+/// Lista, descarga y borra videos de la microSD por WiFi. No formatea, no cambia ajustes y no toca el programa de la cámara.
 final class Tarjeta: @unchecked Sendable {
     enum Falla: Error, Equatable { case sinCamara, rechazo, noCoincide, detenido }
-    private let s: Int32
+    private let s: Int32, host: String, puerto: UInt16
     private var grababa = false
-    private static let permitidas: Set<[UInt8]> = [[0, 0], [0, 1], [0, 5], [1, 0], [3, 2], [3, 3], [3, 8]]
+    /// Se dejó una descarga a medias: por esta conexión siguen llegando pedazos y ya no sirve.
+    private(set) var cortada = false
+    private static let permitidas: Set<[UInt8]> = [[0, 0], [0, 1], [0, 5], [1, 0], [3, 2], [3, 3], [3, 4], [3, 5], [3, 8]]
 
     init(host: String, puerto: UInt16 = 8081) throws {
         var con: Int32 = -1
@@ -46,7 +48,7 @@ final class Tarjeta: @unchecked Sendable {
             if r == 0 { con = c } else { close(c); usleep(700_000) }
         }
         guard con >= 0 else { throw Falla.sinCamara }
-        s = con
+        s = con; self.host = host; self.puerto = puerto
         _ = try? pedir(0, 5, (0..<4).map { _ in UInt8.random(in: 0...255) })
         grababa = try grabando()
         _ = try pedir(0, 0, [2])   // modo reproducción: la grabación se pausa hasta cerrar()
@@ -54,8 +56,36 @@ final class Tarjeta: @unchecked Sendable {
     }
     deinit { close(s) }
 
+    /// Miniatura JPEG del video.
+    func miniatura(_ num: Int) throws -> Data {
+        var r = Data()
+        try pedazos(4, num) { r.append(contentsOf: $0); return r.count < 2_000_000 }
+        return r
+    }
+    /// Descarga un video a un archivo. `avance` recibe los bytes que van; si regresa false, se corta.
+    func bajar(_ c: Clip, a destino: URL, avance: (Int) -> Bool) throws {
+        FileManager.default.createFile(atPath: destino.path, contents: nil)
+        let f = try FileHandle(forWritingTo: destino); defer { try? f.close() }
+        var van = 0
+        try pedazos(5, c.num) { try f.write(contentsOf: Data($0)); van += $0.count; return avance(van) }
+        guard van > 0 else { throw Falla.rechazo }
+    }
+    /// La cámara manda el archivo en pedazos y termina con uno vacío.
+    private func pedazos(_ orden: UInt8, _ num: Int, _ usar: ([UInt8]) throws -> Bool) throws {
+        var p = try pedir(3, orden, [UInt8(num & 255), UInt8(num >> 8)])
+        while !p.isEmpty {
+            guard try usar(p) else { cortada = true; throw Falla.detenido }
+            p = try recibir(3, orden)
+        }
+    }
+
     /// Regresa la cámara a grabar, si estaba grabando.
     func cerrar() {
+        if cortada {   // se suelta esta conexión y se regresa a grabar por una nueva
+            shutdown(s, SHUT_RDWR); usleep(500_000)
+            if let otra = try? Tarjeta(host: host, puerto: puerto) { otra.grababa = grababa; otra.cerrar() }
+            return
+        }
         _ = try? pedir(0, 0, [0]); usleep(800_000)
         if grababa, (try? grabando()) == false { _ = try? pedir(1, 0) }
     }
@@ -125,6 +155,9 @@ final class Tarjeta: @unchecked Sendable {
         guard Self.permitidas.contains([g, o]) else { throw Falla.rechazo }
         let b = Array("GPSOCKET".utf8) + [1, 0, g, o] + datos
         guard send(s, b, b.count, 0) == b.count else { throw Falla.sinCamara }
+        return try recibir(g, o)
+    }
+    private func recibir(_ g: UInt8, _ o: UInt8) throws -> [UInt8] {
         while true {
             let h = try leer(14), n = Int(h[12]) | Int(h[13]) << 8
             let d = h[8] == 2 && n > 0 ? try leer(n) : []

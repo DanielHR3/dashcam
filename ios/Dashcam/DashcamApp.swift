@@ -29,6 +29,7 @@ struct EnVivo: View {
     @StateObject private var flotante = Flotante()
     @StateObject private var tarjeta = ModeloTarjeta()
     @State private var verTarjeta = UserDefaults.standard.bool(forKey: "abrirTarjeta")  // -abrirTarjeta 1 al probar
+    @State private var videos = UserDefaults.standard.bool(forKey: "abrirVideos")
     @State private var elegida = Vista.trasera  // sin trasera conectada se ve la completa
     @State private var intento: Date?
     @AppStorage("espejo") private var espejo = false
@@ -56,6 +57,7 @@ struct EnVivo: View {
         .onChange(of: camara.estado) { _, e in
             if e == .viendo, !camara.porCable, !flotante.activa, fase == .active { tarjeta.limpiezaSemanal(camara) }
         }
+        .sheet(isPresented: $videos) { VistaVideos(modelo: tarjeta, camara: camara) }
         .sheet(isPresented: $verTarjeta) { VistaTarjeta(modelo: tarjeta, camara: camara) }
         .onAppear {
             flotante.preparar()
@@ -144,7 +146,7 @@ struct EnVivo: View {
         }
         .padding(.vertical, 8)
     }
-    private func verVideos() { abrir(URL(string: "https://danielhr3.github.io/dashcam/")!) }
+    private func verVideos() { videos = true }
     private func verSpotify() { abrir(URL(string: "https://open.spotify.com/")!) }
 
     /// Las vistas que no están en grande. Al tocar una, pasa a grande.
@@ -255,7 +257,7 @@ struct EnVivo: View {
         .accessibilityElement(children: .combine)
     }
     private var textoEstado: String {
-        if tarjeta.ocupada { return "Limpiando la tarjeta…" }
+        if tarjeta.ocupada { return "Usando la tarjeta…" }
         return switch camara.estado {
         case .viendo:
             if case .si(let s) = camara.grabacion { "Grabando \(s / 60):\(String(format: "%02d", s % 60))" }

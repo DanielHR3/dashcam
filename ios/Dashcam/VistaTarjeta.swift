@@ -2,10 +2,13 @@ import SwiftUI
 
 @MainActor
 final class ModeloTarjeta: ObservableObject {
-    enum Paso: Equatable { case nada, leyendo, probando, borrando(Int, Int) }
+    enum Paso: Equatable { case nada, leyendo, probando, borrando(Int, Int), bajando(Double) }
     @Published private(set) var paso: Paso = .nada
     @Published private(set) var clips: [Clip]?
     @Published private(set) var mensaje: String?
+    @Published private(set) var miniaturas = [Clip: UIImage]()
+    @Published private(set) var convirtiendo: Double?
+    @Published private(set) var guardados = Guardado.todos()
     @Published private(set) var falla = false
     /// Se activa solo cuando esta cámara ya demostró que borra el video correcto.
     @Published private(set) var probado = UserDefaults.standard.bool(forKey: "borradoProbado")
@@ -29,6 +32,56 @@ final class ModeloTarjeta: ObservableObject {
 
     func leer(_ camara: CamaraVivo) { correr(camara, .leyendo) { t, _ in (try t.lista(), nil) } }
 
+    /// Lista y, en la misma conexión, las miniaturas de los más recientes.
+    func leerVideos(_ camara: CamaraVivo) {
+        let ya = Set(miniaturas.keys)
+        correr(camara, .leyendo) { t, avance in
+            let todos = try t.lista()
+            for c in Guardado.ordenados(todos).prefix(40) where !ya.contains(c) {
+                guard avance(nil) else { break }
+                guard let d = try? t.miniatura(c.num), let i = UIImage(data: d)?.preparingForDisplay() else { continue }
+                DispatchQueue.main.async { self.miniaturas[c] = i }
+            }
+            return (todos, nil)
+        }
+    }
+
+    /// Descarga, suelta la cámara para que siga grabando y luego convierte a MP4.
+    func bajar(_ c: Clip, _ camara: CamaraVivo) {
+        guard convirtiendo == nil else { return }
+        let crudo = FileManager.default.temporaryDirectory.appendingPathComponent("bajando.avi"), total = Double(max(c.kb, 1) * 1024), lista = clips ?? []
+        correr(camara, .bajando(0)) { t, avance in
+            var ultimo = 0
+            try t.bajar(c, a: crudo) { van in
+                guard van - ultimo > 500_000 else { return avance(nil) }
+                ultimo = van; return avance(.bajando(min(Double(van) / total, 1)))
+            }
+            return (lista, nil)
+        } alLograr: { self.convertir(crudo, c) }
+    }
+    private func convertir(_ crudo: URL, _ c: Clip) {
+        convirtiendo = 0
+        let destino = Guardado.archivo(c), a_medias = crudo.deletingLastPathComponent().appendingPathComponent("convirtiendo.mp4")
+        let permiso = UIApplication.shared.beginBackgroundTask()
+        DispatchQueue.global(qos: .userInitiated).async {
+            let r = Result {
+                try Convertidor.convertir(crudo, a: a_medias) { p in DispatchQueue.main.async { if self.convirtiendo != nil { self.convirtiendo = p } } }
+                try? FileManager.default.removeItem(at: destino)
+                try FileManager.default.moveItem(at: a_medias, to: destino)
+            }
+            try? FileManager.default.removeItem(at: crudo); try? FileManager.default.removeItem(at: a_medias)
+            DispatchQueue.main.async {
+                self.convirtiendo = nil; self.guardados = Guardado.todos()
+                switch r {
+                case .success: self.falla = false; self.mensaje = "Video guardado en la app."
+                case .failure: self.falla = true; self.mensaje = "El video llegó dañado. Inténtalo otra vez."
+                }
+                UIApplication.shared.endBackgroundTask(permiso)
+            }
+        }
+    }
+    func quitar(_ g: Guardado) { try? FileManager.default.removeItem(at: g.url); guardados = Guardado.todos() }
+
     func probar(_ c: Clip, _ camara: CamaraVivo) {
         correr(camara, .probando) { t, _ in try t.probar(c); return (try t.lista(), "Listo: se borró solo ese video.") } alLograr: {
             self.probado = true; UserDefaults.standard.set(true, forKey: "borradoProbado")
@@ -38,7 +91,7 @@ final class ModeloTarjeta: ObservableObject {
     func borrar(_ lista: [Clip], _ camara: CamaraVivo) {
         guard probado else { return }
         correr(camara, .borrando(0, lista.count)) { t, avance in
-            try t.borrar(lista, seguir: avance)
+            try t.borrar(lista) { avance($0 % 5 == 0 ? .borrando($0, lista.count) : nil) }
             return (try t.lista(), "Se borraron \(lista.count) videos.")
         }
     }
@@ -50,7 +103,7 @@ final class ModeloTarjeta: ObservableObject {
         correr(camara, .leyendo) { t, avance in
             let todos = try t.lista(), v = Limpieza.viejos(todos, dias: 7)
             guard Limpieza.relojBien(todos) else { return (todos, "No borré nada: revisa la fecha y hora de la cámara.") }
-            try t.borrar(v, seguir: avance)
+            try t.borrar(v) { _ in avance(nil) }
             return (try t.lista(), "Limpieza semanal: se borraron \(v.count) videos.")
         } alLograr: {
             if let c = self.clips, Limpieza.relojBien(c) { UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "ultimaLimpieza") }
@@ -58,7 +111,7 @@ final class ModeloTarjeta: ObservableObject {
     }
 
     private func correr(_ camara: CamaraVivo, _ inicio: Paso,
-                        _ trabajo: @escaping @Sendable (Tarjeta, @escaping (Int) -> Bool) throws -> ([Clip], String?),
+                        _ trabajo: @escaping @Sendable (Tarjeta, @escaping (Paso?) -> Bool) throws -> ([Clip], String?),
                         alLograr: @escaping @MainActor () -> Void = {}) {
         guard !ocupada else { return }
         paso = inicio; mensaje = nil; falla = false
@@ -66,12 +119,12 @@ final class ModeloTarjeta: ObservableObject {
         let host = UserDefaults.standard.string(forKey: "camara") ?? "192.168.100.1"
         camara.detener()   // la cámara atiende una sola conexión
         let permiso = UIApplication.shared.beginBackgroundTask { alto.pedir() }
-        let total: Int? = if case .borrando(_, let n) = inicio { n } else { nil }
+        let baja = if case .bajando = inicio { true } else { false }
         Thread.detachNewThread {
             let r: Result<([Clip], String?), Error> = Result {
                 let t = try Tarjeta(host: host); defer { t.cerrar() }
-                return try trabajo(t) { i in
-                    if let total, i % 5 == 0 { DispatchQueue.main.async { if self.ocupada { self.paso = .borrando(i, total) } } }
+                return try trabajo(t) { p in
+                    if let p { DispatchQueue.main.async { if self.ocupada { self.paso = p } } }
                     return !alto.pedido
                 }
             }
@@ -79,7 +132,7 @@ final class ModeloTarjeta: ObservableObject {
                 self.paso = .nada
                 switch r {
                 case .success(let (c, m)): self.clips = c; self.mensaje = m; alLograr()
-                case .failure(let e): self.falla = true; self.mensaje = Self.texto(e); if inicio != .leyendo { self.clips = nil }
+                case .failure(let e): self.falla = true; self.mensaje = baja ? Self.textoBaja(e) : Self.texto(e); if inicio != .leyendo, !baja { self.clips = nil }
                 }
                 if UIApplication.shared.applicationState != .background { camara.iniciar() }
                 UIApplication.shared.endBackgroundTask(permiso)
@@ -87,6 +140,13 @@ final class ModeloTarjeta: ObservableObject {
         }
     }
 
+    private static func textoBaja(_ e: Error) -> String {
+        switch e as? Tarjeta.Falla {
+        case .detenido: "Descarga detenida."
+        case .rechazo: "La cámara no quiso mandar ese video. Puede estar en uso."
+        default: "Se cortó la descarga. Acércate a la cámara e inténtalo otra vez."
+        }
+    }
     private static func texto(_ e: Error) -> String {
         switch e as? Tarjeta.Falla {
         case .rechazo: "La cámara no aceptó la orden. No se siguió borrando."
