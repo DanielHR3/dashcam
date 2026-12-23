@@ -117,13 +117,28 @@ struct EnVivo: View {
         .padding(16)
     }
 
+    /// iPhone acostado: el video a todo lo alto y lo demás en una columna.
     private var completa: some View {
         HStack(spacing: 12) {
-            principal.frame(maxHeight: .infinity)
-            VStack(spacing: 10) { if hayVarias { otras(AnyLayout(VStackLayout(spacing: 10))) }; Spacer(minLength: 0); botonWaze }.containerRelativeFrame(.horizontal) { a, _ in a * 0.28 }
+            principal.frame(maxWidth: .infinity, maxHeight: .infinity)
+            VStack(spacing: 8) {
+                if camara.estado == .sinCamara { ScrollView { ayuda }.scrollBounceBehavior(.basedOnSize) }
+                else if hayVarias { otras(AnyLayout(VStackLayout(spacing: 8))) }
+                Spacer(minLength: 0)
+                avisoCaducidad
+                botonWaze
+                HStack(spacing: 8) {
+                    icono("Videos", "play.fill", verVideos)
+                    icono("Tarjeta", "sdcard.fill") { verTarjeta = true }
+                    icono("Spotify", "music.note", verSpotify)
+                }
+            }
+            .containerRelativeFrame(.horizontal) { a, _ in a * (camara.estado == .sinCamara ? 0.46 : 0.28) }
         }
         .padding(.vertical, 8)
     }
+    private func verVideos() { abrir(URL(string: "https://danielhr3.github.io/dashcam/")!) }
+    private func verSpotify() { abrir(URL(string: "https://open.spotify.com/")!) }
 
     /// Las vistas que no están en grande. Al tocar una, pasa a grande.
     @ViewBuilder private func otras(_ acomodo: AnyLayout) -> some View {
@@ -182,9 +197,15 @@ struct EnVivo: View {
                 Image(systemName: "video.slash.fill").font(.system(size: 42)).foregroundStyle(.white.opacity(0.7)).accessibilityHidden(true)
             } else { ProgressView().controlSize(.large).tint(.ambar) }
         }
-        .aspectRatio(16 / 9, contentMode: .fit)
+        .aspectRatio(proporcion, contentMode: .fit)
         .overlay(alignment: .topLeading) { estado.padding(12) }
         .modifier(Parabrisas(radio: 26))
+    }
+
+    /// El marco toma la forma de la imagen para no dejar franjas negras.
+    private var proporcion: CGFloat {
+        let z = !hayVarias ? nil : vista == .lateral ? camara.acomodo.lateral : vista == .trasera ? camara.acomodo.trasera : nil
+        return z.map { $0.width / $0.height } ?? 16 / 9
     }
 
     private var estado: some View {
@@ -242,17 +263,26 @@ struct EnVivo: View {
 
     private var acciones: some View {
         VStack(spacing: 10) {
-            if let t = Caducidad.aviso() {
-                Label(t, systemImage: "clock.badge.exclamationmark").font(.subheadline.weight(.medium)).foregroundStyle(.white)
-                    .padding(14).frame(maxWidth: .infinity, alignment: .leading).modifier(Vidrio(radio: 20))
-            }
+            avisoCaducidad
             HStack(spacing: 8) {
                 botonWaze
-                chico("Videos", "play.fill") { abrir(URL(string: "https://danielhr3.github.io/dashcam/")!) }
+                chico("Videos", "play.fill", verVideos)
                 chico("Tarjeta", "sdcard.fill") { verTarjeta = true }
-                chico("Spotify", "music.note") { abrir(URL(string: "https://open.spotify.com/")!) }
+                chico("Spotify", "music.note", verSpotify)
             }
         }
+    }
+    @ViewBuilder private var avisoCaducidad: some View {
+        if let t = Caducidad.aviso() {
+            Label(t, systemImage: "clock.badge.exclamationmark").font(.footnote.weight(.medium)).foregroundStyle(.white)
+                .padding(12).frame(maxWidth: .infinity, alignment: .leading).modifier(Vidrio(radio: 20))
+        }
+    }
+    private func icono(_ t: String, _ icono: String, _ accion: @escaping () -> Void) -> some View {
+        Button(action: accion) {
+            Image(systemName: icono).font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 44).modifier(Vidrio(radio: 18))
+        }
+        .buttonStyle(Presion()).accessibilityLabel(t)
     }
     private var botonWaze: some View {
         Button(action: irAWaze) {
