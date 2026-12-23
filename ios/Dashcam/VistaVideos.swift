@@ -46,6 +46,13 @@ struct VistaVideos: View {
     @Environment(\.dismiss) private var cerrar
     @Environment(\.openURL) private var abrir
 
+    /// La carpeta de Drive es privada: su enlace vive en el equipo (Documents/drive.txt), no en el código.
+    private static var respaldo: URL {
+        let t = try? String(contentsOf: URL.documentsDirectory.appendingPathComponent("drive.txt"), encoding: .utf8)
+        if let u = t.flatMap({ URL(string: $0.trimmingCharacters(in: .whitespacesAndNewlines)) }), u.host() == "drive.google.com" { return u }
+        return URL(string: "https://drive.google.com/drive/search?q=Dashcam")!
+    }
+
     private var libre: Bool { !modelo.ocupada && modelo.convirtiendo == nil }
 
     var body: some View {
@@ -64,7 +71,7 @@ struct VistaVideos: View {
                     Text("En la cámara").font(.title3.weight(.bold)).padding(.top, 6)
                     if let c = modelo.clips { enCamara(Guardado.ordenados(c)) }
                     else if !modelo.ocupada { boton("Buscar videos", "arrow.clockwise") { modelo.leerVideos(camara) } }
-                    boton("Ver el respaldo en Drive", "externaldrive.badge.icloud") { abrir(URL(string: "https://danielhr3.github.io/dashcam/")!) }.padding(.top, 8)
+                    boton("Ver el respaldo en Drive", "externaldrive.badge.icloud") { abrir(Self.respaldo) }.padding(.top, 8)
                 }
                 .foregroundStyle(.white).padding(16)
             }
