@@ -1,0 +1,26 @@
+logLevel: info
+api: true
+apiAddress: 127.0.0.1:9997
+playback: true
+playbackAddress: :9996
+rtmp: false
+srt: false
+moq: false
+rtspTransports: [tcp]
+rtspAddress: :8554
+authInternalUsers:
+- user: any
+  ips: ['127.0.0.1', '::1']
+  permissions: [{action: publish}, {action: read}, {action: playback}, {action: api}]
+- user: any
+  permissions: [{action: read}, {action: playback}]
+pathDefaults:
+  record: true
+  recordPath: ./rec/%path/%Y-%m-%d_%H-%M-%S-%f_%z
+  recordFormat: fmp4
+  recordPartDuration: 1s
+  recordSegmentDuration: 10s
+  recordDeleteAfter: 30s
+paths:
+  enfrente:
+  atras:

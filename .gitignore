@@ -8,3 +8,8 @@ estado.json
 
 xcuserdata/
 ios/build/
+
+# Cámara propia: programa descargado y grabaciones de prueba
+propia/mediamtx
+propia/t/
+propia/rec/

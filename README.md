@@ -36,3 +36,7 @@ Pruebas de la lógica en la Mac, con una cámara simulada: `ios/Pruebas/correr.s
 ## Estéreo Pioneer (`estereo/`), experimental
 
 Lectura del modelo y el tono con el protocolo de Smart Sync. Solo probado contra un estéreo simulado y no cambia ajustes. Escrito desde cero a partir de las notas de [SBH-10BT-auto](https://github.com/Jbasilious/SBH-10BT-auto). No está afiliado a Pioneer.
+
+## Cámara propia (`propia/`), experimental
+
+Simulación en la Mac de una cámara propia con [MediaMTX](https://github.com/bluenviron/mediamtx). Descarga aparte el programa `mediamtx` en esa carpeta, crea ahí la carpeta `t` y ejecuta `python3 prueba.py`. Requiere `ffmpeg`.
