@@ -22,6 +22,17 @@ Tipografía: [Overpass](https://github.com/RedHatOfficial/Overpass), licencia SI
 - Video en vivo por el WiFi de la cámara, con ventana flotante para verlo encima de Waze.
 - **Tarjeta:** espacio usado y borrado de videos viejos. Antes de permitir más de uno, borra un solo video y comprueba que faltó ese y ningún otro. La limpieza semanal es opcional, borra lo de más de 7 días y respeta los protegidos. Lo borrado no se recupera.
 
+- **Grabación:** contador y aviso si se detiene. Si la app se cerró mientras usaba la tarjeta, vuelve a poner a grabar la cámara.
+- **Velocímetro:** por GPS, también en la ventana flotante. No guarda ni envía la ubicación.
+- **Estéreo:** cortes de Bluetooth, prueba de bocinas y lista de ajustes para un Pioneer MVH-S325BT.
+- **Claude:** botón que abre Claude Code con la cámara flotando encima.
+
 Abre `ios/Dashcam.xcodeproj` en Xcode, elige tu equipo en Signing & Capabilities y ejecútala. No formatea la tarjeta ni toca el firmware.
 
 El borrado de un video se comprobó con una cámara real; el de varios, con una simulada.
+
+Pruebas de la lógica en la Mac, con una cámara simulada: `ios/Pruebas/correr.sh`
+
+## Estéreo Pioneer (`estereo/`), experimental
+
+Lectura del modelo y el tono con el protocolo de Smart Sync. Solo probado contra un estéreo simulado y no cambia ajustes. Escrito desde cero a partir de las notas de [SBH-10BT-auto](https://github.com/Jbasilious/SBH-10BT-auto). No está afiliado a Pioneer.

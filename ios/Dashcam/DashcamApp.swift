@@ -6,9 +6,9 @@ struct DashcamApp: App {
 }
 
 extension Color {
-    static let ambar = Color(red: 255/255, green: 198/255, blue: 41/255)
-    static let noche = Color(red: 14/255, green: 19/255, blue: 25/255)
-    static let panel = Color(red: 30/255, green: 38/255, blue: 46/255)
+    static let acento = Color(red: 217/255, green: 255/255, blue: 111/255)   // lima de NORTE
+    static let noche = Color(red: 9/255, green: 14/255, blue: 25/255)
+    static let panel = Color(red: 16/255, green: 23/255, blue: 37/255)
     static let rojoVivo = Color(red: 255/255, green: 69/255, blue: 58/255)
 }
 
@@ -32,6 +32,7 @@ struct EnVivo: View {
     @State private var videos = UserDefaults.standard.bool(forKey: "abrirVideos")
     @StateObject private var estereo = ModeloEstereo()
     @State private var verEstereo = UserDefaults.standard.bool(forKey: "abrirEstereo")
+    @StateObject private var velocimetro = Velocimetro()
     @State private var elegida = Vista.trasera  // sin trasera conectada se ve la completa
     @State private var intento: Date?
     @AppStorage("espejo") private var espejo = false
@@ -54,7 +55,7 @@ struct EnVivo: View {
         .animation(quieto ? nil : .snappy(duration: 0.35), value: vista)
         .animation(quieto ? nil : .easeOut(duration: 0.3), value: camara.estado)
         .onReceive(camara.$cuadro) { c in
-            if let c { flotante.mostrar(camara.grabacion == .no ? conAviso(recorte(c, vista)) : recorte(c, vista)) } else if flotante.activa { flotante.sinSenal() }
+            if let c { flotante.mostrar(paraVentanita(recorte(c, vista))) } else if flotante.activa { flotante.sinSenal() }
         }
         .onChange(of: camara.estado) { _, e in
             if e == .viendo, !camara.porCable, !flotante.activa, fase == .active { tarjeta.limpiezaSemanal(camara) }
@@ -64,10 +65,10 @@ struct EnVivo: View {
         .sheet(isPresented: $verEstereo) { VistaEstereo(modelo: estereo) }
         .onAppear {
             flotante.preparar()
-            flotante.alCerrar = { if UIApplication.shared.applicationState == .background { camara.detener() } }
+            flotante.alCerrar = { if UIApplication.shared.applicationState == .background { camara.detener(); velocimetro.detener() } }
         }
         .onChange(of: fase, initial: true) { _, f in
-            if f == .active { if !tarjeta.ocupada { camara.iniciar() } } else if f == .background { tarjeta.detener(); soltarSiNoFlota() }
+            if f == .active { velocimetro.iniciar(); if !tarjeta.ocupada { camara.iniciar() } } else if f == .background { tarjeta.detener(); soltarSiNoFlota() }
             UIApplication.shared.isIdleTimerDisabled = f == .active
         }
     }
@@ -85,7 +86,7 @@ struct EnVivo: View {
     private func soltarSiNoFlota() {
         let t = UIApplication.shared.beginBackgroundTask()
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-            if UIApplication.shared.applicationState == .background, !flotante.activa { camara.detener() }
+            if UIApplication.shared.applicationState == .background, !flotante.activa { camara.detener(); velocimetro.detener() }
             UIApplication.shared.endBackgroundTask(t)
         }
     }
@@ -138,7 +139,7 @@ struct EnVivo: View {
                 else if hayVarias { otras(AnyLayout(VStackLayout(spacing: 8))) }
                 Spacer(minLength: 0)
                 avisoCaducidad
-                botonWaze
+                HStack(spacing: 8) { botonWaze; botonClaude }
                 HStack(spacing: 8) {
                     icono("Videos", "play.fill", verVideos)
                     icono("Tarjeta", "sdcard.fill") { verTarjeta = true }
@@ -181,6 +182,7 @@ struct EnVivo: View {
             .buttonStyle(Presion())
             .accessibilityHint(hayVarias ? "Toca para cambiar de cámara" : "")
             .overlay(alignment: .bottom) { if camara.grabacion == .no, !tarjeta.ocupada { avisoGrabacion.padding(10) } }
+            .overlay(alignment: .bottomLeading) { velocidad.padding(10).padding(.bottom, camara.grabacion == .no && !tarjeta.ocupada ? 62 : 0) }
             .overlay(alignment: .topTrailing) { if hayVarias, vista == .trasera { botonEspejo.padding(10) } }
     }
 
@@ -200,11 +202,39 @@ struct EnVivo: View {
         .foregroundStyle(.white).padding(.leading, 14).padding(6).background(Color(red: 0.76, green: 0.1, blue: 0.08), in: .rect(cornerRadius: 24, style: .continuous))
         .onDisappear { intento = nil }
     }
-    /// En la ventanita no hay botones, así que el aviso va pintado sobre la imagen.
-    private func conAviso(_ i: UIImage) -> UIImage {
+    /// Velocidad grande para leerla de reojo. Al tocarla se prende o se apaga.
+    private var velocidad: some View {
+        Button { velocimetro.alternar() } label: {
+            Group {
+                if !velocimetro.prendido { Label("Velocidad", systemImage: "speedometer").labelStyle(Pegado()).font(.subheadline.weight(.bold)) }
+                else if velocimetro.sinPermiso { Text("Falta permiso de ubicación").font(.subheadline.weight(.bold)) }
+                else {
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text(velocimetro.kmh.map(String.init) ?? "--").font(.system(size: 40, weight: .heavy, design: .rounded)).monospacedDigit()
+                        Text("km/h").font(.subheadline.weight(.bold))
+                    }
+                }
+            }
+            .foregroundStyle(.white).padding(.horizontal, 14).frame(minHeight: 44).background(.black.opacity(0.6), in: .capsule)
+        }
+        .buttonStyle(Presion())
+        .accessibilityLabel(velocimetro.prendido ? velocimetro.kmh.map { "\($0) kilómetros por hora" } ?? "Velocidad sin señal" : "Prender velocímetro")
+    }
+
+    /// En la ventanita no hay botones, así que el aviso y la velocidad van pintados sobre la imagen.
+    private func paraVentanita(_ i: UIImage) -> UIImage {
+        let detenida = camara.grabacion == .no, v = velocimetro.prendido ? velocimetro.kmh : nil
+        guard detenida || v != nil else { return i }
         let t = CGSize(width: 640, height: 640 * i.size.height / max(1, i.size.width)), f = UIGraphicsImageRendererFormat(); f.scale = 1
         return UIGraphicsImageRenderer(size: t, format: f).image { c in
             i.draw(in: CGRect(origin: .zero, size: t))
+            if let v {
+                let s = NSAttributedString(string: "\(v) km/h", attributes: [.font: UIFont.boldSystemFont(ofSize: 60), .foregroundColor: UIColor.white])
+                let caja = CGRect(x: 12, y: 12, width: s.size().width + 32, height: s.size().height + 8)
+                UIColor.black.withAlphaComponent(0.6).setFill(); UIBezierPath(roundedRect: caja, cornerRadius: 20).fill()
+                s.draw(at: CGPoint(x: caja.minX + 16, y: caja.minY + 4))
+            }
+            guard detenida else { return }
             UIColor(red: 0.76, green: 0.1, blue: 0.08, alpha: 1).setFill(); c.fill(CGRect(x: 0, y: t.height - 76, width: t.width, height: 76))
             let s = NSAttributedString(string: "NO ESTÁ GRABANDO", attributes: [.font: UIFont.boldSystemFont(ofSize: 48), .foregroundColor: UIColor.white])
             s.draw(at: CGPoint(x: (t.width - s.size().width) / 2, y: t.height - 38 - s.size().height / 2))
@@ -216,7 +246,7 @@ struct EnVivo: View {
         Button { espejo.toggle() } label: {
             Label("Espejo", systemImage: "arrow.left.and.right").labelStyle(Pegado()).font(.subheadline.weight(.bold))
                 .foregroundStyle(espejo ? .black : .white).padding(.horizontal, 12).frame(minHeight: 44)
-                .background(espejo ? Color.ambar : .black.opacity(0.6), in: .capsule)
+                .background(espejo ? Color.acento : .black.opacity(0.6), in: .capsule)
         }
         .buttonStyle(Presion())
         .accessibilityLabel("Ver como espejo").accessibilityAddTraits(espejo ? .isSelected : [])
@@ -237,7 +267,7 @@ struct EnVivo: View {
                     .accessibilityLabel("\(vista.descripcion) en vivo")
             } else if camara.estado == .sinCamara {
                 Image(systemName: "video.slash.fill").font(.system(size: 42)).foregroundStyle(.white.opacity(0.7)).accessibilityHidden(true)
-            } else { ProgressView().controlSize(.large).tint(.ambar) }
+            } else { ProgressView().controlSize(.large).tint(.acento) }
         }
         .aspectRatio(proporcion, contentMode: .fit)
         .overlay(alignment: .topLeading) { estado.padding(12) }
@@ -282,7 +312,7 @@ struct EnVivo: View {
             Label(v.rawValue, systemImage: v.icono).labelStyle(Pegado()).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
                 .foregroundStyle(vista == v ? .black : .white)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background { if vista == v { Capsule().fill(Color.ambar.gradient) } }
+                .background { if vista == v { Capsule().fill(Color.acento.gradient) } }
         }
         .buttonStyle(Presion())
         .accessibilityAddTraits(vista == v ? .isSelected : [])
@@ -300,7 +330,7 @@ struct EnVivo: View {
     }
     private func paso(_ icono: String, _ t: String) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: icono).font(.title3.weight(.semibold)).foregroundStyle(Color.ambar).frame(width: 28).accessibilityHidden(true)
+            Image(systemName: icono).font(.title3.weight(.semibold)).foregroundStyle(Color.acento).frame(width: 28).accessibilityHidden(true)
             Text(t).font(.body.weight(.medium)).foregroundStyle(.white)
         }
     }
@@ -308,7 +338,7 @@ struct EnVivo: View {
     private var acciones: some View {
         VStack(spacing: 10) {
             avisoCaducidad
-            botonWaze
+            HStack(spacing: 8) { botonWaze; botonClaude }
             HStack(spacing: 8) {
                 chico("Videos", "play.fill", verVideos)
                 chico("Tarjeta", "sdcard.fill") { verTarjeta = true }
@@ -325,7 +355,11 @@ struct EnVivo: View {
     }
     private func icono(_ t: String, _ icono: String, _ accion: @escaping () -> Void) -> some View {
         Button(action: accion) {
-            Image(systemName: icono).font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 44).modifier(Vidrio(radio: 18))
+            VStack(spacing: 2) {
+                Image(systemName: icono).font(.headline).accessibilityHidden(true)
+                Text(t).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 48).modifier(Vidrio(radio: 18))
         }
         .buttonStyle(Presion()).accessibilityLabel(t)
     }
@@ -336,10 +370,24 @@ struct EnVivo: View {
                 Text(camara.estado == .viendo ? "Waze con cámara" : "Abrir Waze").font(.headline).lineLimit(2).minimumScaleFactor(0.7)
             }
             .foregroundStyle(.black).padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 62)
-            .background(Color.ambar.gradient, in: .rect(cornerRadius: 22, style: .continuous))
-            .shadow(color: .ambar.opacity(0.28), radius: 14, y: 5)
+            .background(Color.acento.gradient, in: .rect(cornerRadius: 22, style: .continuous))
+            .shadow(color: .acento.opacity(0.28), radius: 14, y: 5)
         }
         .buttonStyle(Presion())
+    }
+    /// Abre Claude Code en su app, con la cámara flotando encima si hay video. La plática sigue allá, no aquí.
+    private var botonClaude: some View {
+        Button {
+            let ir = { abrir(URL(string: "https://claude.ai/code")!) }
+            if camara.estado == .viendo { flotante.abrir(ir) } else { ir() }
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: "bubble.left.and.text.bubble.right.fill").font(.title3).frame(height: 24).accessibilityHidden(true)
+                Text("Claude").font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(.white).frame(width: 74).frame(minHeight: 62).modifier(Vidrio(radio: 22))
+        }
+        .buttonStyle(Presion()).accessibilityLabel("Abrir Claude")
     }
     private func chico(_ t: String, _ icono: String, _ accion: @escaping () -> Void) -> some View {
         Button(action: accion) {

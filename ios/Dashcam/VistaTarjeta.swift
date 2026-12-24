@@ -193,9 +193,9 @@ struct VistaTarjeta: View {
     private var avance: some View {
         VStack(spacing: 12) {
             switch modelo.paso {
-            case .borrando(let i, let n): ProgressView(value: Double(i), total: Double(max(n, 1))) { Text("Borrando \(i) de \(n)") }.tint(.ambar)
-            case .probando: ProgressView("Borrando un video y revisando…").tint(.ambar)
-            default: ProgressView("Leyendo la tarjeta…").tint(.ambar)
+            case .borrando(let i, let n): ProgressView(value: Double(i), total: Double(max(n, 1))) { Text("Borrando \(i) de \(n)") }.tint(.acento)
+            case .probando: ProgressView("Borrando un video y revisando…").tint(.acento)
+            default: ProgressView("Leyendo la tarjeta…").tint(.acento)
             }
             Text("La cámara no graba mientras tanto. No la desconectes.").font(.footnote).foregroundStyle(.white.opacity(0.8))
             if case .borrando = modelo.paso { Button("Detener") { modelo.detener() }.frame(minHeight: 44) }
@@ -207,7 +207,7 @@ struct VistaTarjeta: View {
         let gb = gigas(c), parte = min(gb / (Double(tamano) * 0.93), 1)   // una de 64 GB trae unos 59 útiles
         return VStack(alignment: .leading, spacing: 12) {
             Text("\(gb, specifier: "%.1f") GB en \(c.count) videos").font(.title3.weight(.bold))
-            ProgressView(value: parte).tint(parte > 0.85 ? .rojoVivo : .ambar)
+            ProgressView(value: parte).tint(parte > 0.85 ? .rojoVivo : .acento)
                 .accessibilityLabel("Espacio usado").accessibilityValue("\(Int(parte * 100)) por ciento")
             if parte > 0.85 { Label("Casi llena", systemImage: "exclamationmark.triangle.fill").font(.subheadline.weight(.semibold)) }
             if !Limpieza.relojBien(c) {
@@ -245,7 +245,7 @@ struct VistaTarjeta: View {
 
     private var semana: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Toggle("Borrar cada semana", isOn: $modelo.semanal).font(.headline).tint(.ambar).disabled(!modelo.probado || modelo.ocupada)
+            Toggle("Borrar cada semana", isOn: $modelo.semanal).font(.headline).tint(.acento).disabled(!modelo.probado || modelo.ocupada)
             Text(modelo.probado ? "Una vez por semana, al abrir la app conectada a la cámara, borra lo de más de 7 días sin preguntar. Respeta los protegidos."
                                 : "Se activa después de probar con un solo video.").font(.footnote).foregroundStyle(.white.opacity(0.8))
         }
@@ -256,7 +256,7 @@ struct VistaTarjeta: View {
     private func boton(_ t: String, _ icono: String, _ accion: @escaping () -> Void) -> some View {
         Button(action: accion) {
             Label(t, systemImage: icono).font(.headline).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 50)
-                .background(Color.ambar.gradient, in: .rect(cornerRadius: 18, style: .continuous))
+                .background(Color.acento.gradient, in: .rect(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(Presion())
     }

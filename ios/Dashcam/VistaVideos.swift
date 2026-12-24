@@ -106,13 +106,13 @@ struct VistaVideos: View {
         if modelo.ocupada || modelo.convirtiendo != nil {
             VStack(spacing: 12) {
                 if case .bajando(let p) = modelo.paso {
-                    ProgressView(value: p) { Text("Descargando \(Int(p * 100))%") }.tint(.ambar)
+                    ProgressView(value: p) { Text("Descargando \(Int(p * 100))%") }.tint(.acento)
                     Text("La cámara no graba mientras tanto. No cierres la app.").font(.footnote).foregroundStyle(.white.opacity(0.8))
                     Button("Detener") { modelo.detener() }.frame(minHeight: 44)
                 } else if let p = modelo.convirtiendo {
-                    ProgressView(value: p) { Text("Preparando el video \(Int(p * 100))%") }.tint(.ambar)
+                    ProgressView(value: p) { Text("Preparando el video \(Int(p * 100))%") }.tint(.acento)
                     Text("La cámara ya está libre para grabar.").font(.footnote).foregroundStyle(.white.opacity(0.8))
-                } else { ProgressView("Buscando videos…").tint(.ambar) }
+                } else { ProgressView("Buscando videos…").tint(.acento) }
             }
             .padding(18).frame(maxWidth: .infinity).modifier(Vidrio(radio: 20))
         }
@@ -122,7 +122,7 @@ struct VistaVideos: View {
         HStack(spacing: 4) {
             Button { viendo = g } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: "play.circle.fill").font(.largeTitle).foregroundStyle(Color.ambar).accessibilityHidden(true)
+                    Image(systemName: "play.circle.fill").font(.largeTitle).foregroundStyle(Color.acento).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) { Text(g.cuando).font(.body.weight(.semibold)); Text(g.camara).font(.subheadline).foregroundStyle(.white.opacity(0.8)) }
                     Spacer(minLength: 0)
                 }
@@ -157,7 +157,7 @@ struct VistaVideos: View {
                 .overlay { if let i = modelo.miniaturas[c] { Image(uiImage: i).resizable().scaledToFill() } else { Image(systemName: "video.fill").foregroundStyle(.white.opacity(0.4)) } }
                 .clipped()
                 .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: ya ? "play.circle.fill" : "arrow.down.circle.fill").font(.title).foregroundStyle(.black, Color.ambar).padding(8)
+                    Image(systemName: ya ? "play.circle.fill" : "arrow.down.circle.fill").font(.title).foregroundStyle(.black, Color.acento).padding(8)
                 }
             VStack(alignment: .leading, spacing: 2) {
                 Text(c.fecha?.formatted(.dateTime.hour().minute().locale(Locale(identifier: "es_MX"))) ?? "Sin hora").font(.body.weight(.semibold))

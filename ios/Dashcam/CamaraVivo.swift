@@ -161,7 +161,7 @@ final class Lector: @unchecked Sendable {
         _ = try pedir("PLAY", url + "/", "Session: \(id)\r\nRange: npt=0.000-\r\n")
 
         var armador = Armador(), caja = [UInt8](repeating: 0, count: 65536), ultimo = Date()
-        var vigia = Vigia(), antes = Grabacion.desconocida; _ = tomarGrabar()
+        var vigia = Vigia(reanudar: PausaNuestra.pendiente), antes = Grabacion.desconocida; _ = tomarGrabar()
         while !cancelado {
             let k = recv(udp, &caja, caja.count, 0)
             if k > 0, let jpg = armador.agregar(Data(caja[0..<k])), let i = UIImage(data: jpg)?.preparingForDisplay() {
@@ -169,7 +169,10 @@ final class Lector: @unchecked Sendable {
             }
             if Date().timeIntervalSince(ultimo) > 4 { throw Falla() }
             vigilar(control, &vigia)
-            if vigia.estado != antes { antes = vigia.estado; alGrabar(antes) }
+            if vigia.estado != antes {
+                antes = vigia.estado; alGrabar(antes)
+                if case .si = antes { PausaNuestra.pendiente = false }
+            }
         }
     }
 

@@ -6,7 +6,7 @@ struct Fondo: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(red: 38/255, green: 50/255, blue: 64/255), .noche], startPoint: .top, endPoint: .center)
+            LinearGradient(colors: [Color(red: 28/255, green: 44/255, blue: 58/255), .noche], startPoint: .top, endPoint: .center)
             if let luz = imagen?.preparingThumbnail(of: CGSize(width: 16, height: 9)) {
                 Image(uiImage: luz).resizable().interpolation(.high).blur(radius: 30).saturation(1.5).opacity(0.5)
                     .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
@@ -35,7 +35,7 @@ struct Parabrisas: ViewModifier {
     func body(content: Content) -> some View {
         content.clipShape(.rect(cornerRadius: radio, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: radio, style: .continuous).strokeBorder(
-                LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.08), .white.opacity(0.2)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.5))
+                LinearGradient(colors: [.acento.opacity(0.7), .white.opacity(0.08), .acento.opacity(0.25)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.5))
             .shadow(color: .black.opacity(0.6), radius: 18, y: 10)
     }
 }

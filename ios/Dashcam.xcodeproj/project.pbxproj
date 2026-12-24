@@ -145,6 +145,7 @@
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Dashcam;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Para ver tu dashcam conectada por cable USB.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Para mostrar tu velocidad. No se guarda ni se envía tu ubicación.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Para ver el video en vivo de tu dashcam por su WiFi.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Para guardar en Fotos los videos que elijas.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -171,6 +172,7 @@
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Dashcam;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Para ver tu dashcam conectada por cable USB.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Para mostrar tu velocidad. No se guarda ni se envía tu ubicación.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Para ver el video en vivo de tu dashcam por su WiFi.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Para guardar en Fotos los videos que elijas.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

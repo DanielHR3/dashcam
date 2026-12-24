@@ -50,7 +50,8 @@ final class Tarjeta: @unchecked Sendable {
         guard con >= 0 else { throw Falla.sinCamara }
         s = con; self.host = host; self.puerto = puerto
         _ = try? pedir(0, 5, (0..<4).map { _ in UInt8.random(in: 0...255) })
-        grababa = try grabando()
+        grababa = try grabando() || PausaNuestra.pendiente
+        if grababa { PausaNuestra.pendiente = true }
         _ = try pedir(0, 0, [2])   // modo reproducción: la grabación se pausa hasta cerrar()
         usleep(300_000)
     }
@@ -87,7 +88,9 @@ final class Tarjeta: @unchecked Sendable {
             return
         }
         _ = try? pedir(0, 0, [0]); usleep(800_000)
-        if grababa, (try? grabando()) == false { _ = try? pedir(1, 0) }
+        guard grababa else { return }
+        if (try? grabando()) == false { _ = try? pedir(1, 0); usleep(500_000) }
+        if (try? grabando()) == true { PausaNuestra.pendiente = false }
     }
 
     func cuantos() throws -> Int {

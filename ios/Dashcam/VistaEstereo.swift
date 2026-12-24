@@ -11,6 +11,9 @@ import ExternalAccessory
     @Published private(set) var historial: Historial
     @AppStorage("estereoNombre") private var elegido = ""
 
+    private var sonando: AVAudioPlayer?
+    func tocar(_ t: Tono) { sonando = try? AVAudioPlayer(data: t.wav()); sonando?.play() }
+
     init() {
         historial = UserDefaults.standard.data(forKey: "estereoHistorial").flatMap { try? JSONDecoder().decode(Historial.self, from: $0) } ?? Historial()
         NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -49,14 +52,16 @@ struct VistaEstereo: View {
                 Section {
                     HStack(spacing: 14) {
                         Image(systemName: modelo.conectado ? "hifispeaker.fill" : "hifispeaker").font(.title2)
-                            .foregroundStyle(modelo.conectado ? Color.ambar : .secondary).frame(width: 32).accessibilityHidden(true)
+                            .foregroundStyle(modelo.conectado ? Color.acento : .secondary).frame(width: 32).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(modelo.conectado ? "Conectado al estéreo" : "Sin conexión con el estéreo").font(.headline)
+                            Text(titulo).font(.headline)
                             Text(detalle).font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
                     if !modelo.conectado, modelo.esInalambrica { Button("\(modelo.salida) es mi estéreo") { modelo.elegir() } }
                     Volumen().frame(height: 34).accessibilityLabel("Volumen")
+                } footer: {
+                    if esIPad { Text("Aquí solo se ve el audio de este iPad. Si el Pioneer está enlazado con el iPhone, su conexión y sus cortes se ven en la app del iPhone.") }
                 }
                 Section {
                     Button { abrir(URL(string: "https://open.spotify.com/")!) } label: { Label("Abrir Spotify", systemImage: "music.note") }
@@ -69,9 +74,20 @@ struct VistaEstereo: View {
                     }
                     if !modelo.historial.cortes.isEmpty { Button("Borrar historial", role: .destructive) { modelo.borrar() } }
                 } header: { Text("Cortes, hoy \(modelo.historial.deHoy())") } footer: {
-                    Text("Se anotan con esta app abierta o con la cámara flotando sobre Waze.")
+                    Text((modelo.historial.deHoy() >= 3 ? "Hoy ya van varios. Empareja de nuevo; si sigue, usa el cable USB. " : "") + "Se anotan con esta app abierta o con la cámara flotando sobre Waze.")
+                }
+                Section {
+                    HStack(spacing: 8) {
+                        ForEach(Tono.allCases) { t in
+                            Button { modelo.tocar(t) } label: { Text(t.rawValue).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 36) }
+                                .buttonStyle(.bordered)
+                        }
+                    }
+                } header: { Text("Probar bocinas") } footer: {
+                    Text(modelo.conectado ? "Pausa la música y empieza con el volumen bajo." : "Ahora sonarían en este aparato, no en el estéreo.")
                 }
                 lista("Para que no se corte", Ajuste.conexion, "Hazlo estacionado. Los menús se abren con la perilla del estéreo.")
+                lista("Música sin Bluetooth", Ajuste.cable, "Con el iPhone en el USB del estéreo. Spotify puede seguir usando Bluetooth; las llamadas siempre.")
                 lista("Para que suene mejor", Ajuste.sonido, "Si alguno no aparece con ese nombre, tu modelo puede llamarlo distinto.")
                 ForEach(EAAccessoryManager.shared().connectedAccessories, id: \.connectionID) { a in
                     Section("Datos del estéreo") {
@@ -84,10 +100,15 @@ struct VistaEstereo: View {
             .navigationTitle("Estéreo").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Listo") { cerrar() } } }
         }
-        .tint(.ambar).preferredColorScheme(.dark)
+        .tint(.acento).preferredColorScheme(.dark)
         .onAppear { modelo.revisar() }
     }
 
+    private var esIPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    private var titulo: String {
+        if modelo.conectado { return "Conectado al estéreo" }
+        return esIPad ? "Este iPad no está en el estéreo" : "Sin conexión con el estéreo"
+    }
     private var detalle: String {
         if modelo.salida.isEmpty { return "Sin salida de audio" }
         return modelo.conectado ? "\(modelo.salida), \(modelo.esInalambrica ? "por Bluetooth" : "por cable")" : "El audio sale por: \(modelo.salida)"
@@ -99,11 +120,11 @@ struct VistaEstereo: View {
                 let si = marcados.contains(x.id)
                 Button { hechos = marcados.symmetricDifference([x.id]).sorted().joined(separator: ",") } label: {
                     HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: si ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(si ? Color.ambar : .secondary)
+                        Image(systemName: si ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(si ? Color.acento : .secondary)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(x.titulo).font(.body.weight(.medium)).foregroundStyle(.white)
                             Text(x.camino).font(.subheadline).foregroundStyle(.white.opacity(0.75))
-                            Text(x.valor).font(.subheadline.weight(.bold)).foregroundStyle(Color.ambar)
+                            Text(x.valor).font(.subheadline.weight(.bold)).foregroundStyle(Color.acento)
                         }
                     }
                 }
