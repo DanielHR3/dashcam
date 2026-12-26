@@ -1,8 +1,10 @@
 import Foundation
+import NucleoEstereo
 @testable import ProtocoloPioneer
 
 /// Estéreo simulado según las notas públicas del protocolo; no es el real. Contesta en pedacitos y mete avisos en medio.
-final class PioneerSimulado {
+final class PioneerSimulado: Canal {
+    var alLlegar: ([UInt8]) -> Void = { _ in }, alCortar: () -> Void = {}, cortado = false
     var tono: UInt8 = 2, loudness: UInt8 = 0, terco = false, mudos = 0, confirmados = [Mensaje](), pedidos = [Mensaje]()
     var cola = [[UInt8]](), oido = Oido()
     func manda(_ m: Mensaje) { let b = m.bytes; cola.append(Array(b.prefix(3))); cola.append(Array(b.dropFirst(3))) }
@@ -27,11 +29,12 @@ final class PioneerSimulado {
             manda(Mensaje(p.id + 1, p.tipo, d))
         }
     }
+    func mandar(_ bytes: [UInt8]) throws { if cortado { throw Falla.sinConexion }; recibe(bytes) }
+    func cerrar() { cortado = true }
+    /// Sin reloj: entrega lo pendiente y, si no alcanza, se da por vencido el plazo.
     func enlace() -> Enlace {
-        var e: Enlace!
-        e = Enlace(escribir: { self.recibe($0) }, esperar: { _, listo in
-            while !listo(), !self.cola.isEmpty { e.llego(self.cola.removeFirst()) }
+        Enlace(self, esperar: { _, listo in
+            while !listo(), !self.cola.isEmpty { self.alLlegar(self.cola.removeFirst()) }
             return listo() })
-        return e
     }
 }

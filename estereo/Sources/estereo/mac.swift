@@ -1,9 +1,10 @@
 import Foundation
 import IOBluetooth
+import NucleoEstereo
 import ProtocoloPioneer
 
 /// Habla con el Pioneer desde la Mac: la Mac anuncia el servicio y el estéreo se conecta a ella.
-final class Puerta: NSObject, IOBluetoothRFCOMMChannelDelegate {
+final class Puerta: NSObject, Canal, IOBluetoothRFCOMMChannelDelegate {
     static let servicio = "87301616C0F848BBAA385D79FAF3DE92"
     private(set) var canal: IOBluetoothRFCOMMChannel?
     private var registro: IOBluetoothSDPServiceRecord?, aviso: IOBluetoothUserNotification?
@@ -31,11 +32,11 @@ final class Puerta: NSObject, IOBluetoothRFCOMMChannelDelegate {
         guard canal == nil else { return }
         canal = c; c.setDelegate(self)
     }
-    func mandar(_ b: [UInt8]) {
-        guard let canal else { return }
+    func mandar(_ b: [UInt8]) throws {
+        guard let canal else { throw Falla.sinConexion }
         for i in stride(from: 0, to: b.count, by: Int(canal.getMTU())) {
             var p = Array(b[i..<min(b.count, i + Int(canal.getMTU()))])
-            if canal.writeSync(&p, length: UInt16(p.count)) != kIOReturnSuccess { alCortar(); return }
+            if canal.writeSync(&p, length: UInt16(p.count)) != kIOReturnSuccess { throw Falla.sinConexion }
         }
     }
     func rfcommChannelData(_ c: IOBluetoothRFCOMMChannel!, data p: UnsafeMutableRawPointer!, length n: Int) {
@@ -56,14 +57,14 @@ final class Puerta: NSObject, IOBluetoothRFCOMMChannelDelegate {
     static func main() {
         setvbuf(stdout, nil, _IOLBF, 0)
         let a = Array(CommandLine.arguments.dropFirst())
-        var cambio: (Ajuste, UInt8)?
+        var cambio: (Ajuste, Opcion)?
         switch a.first {
         case "revisar", "leer": break
         case "cambiar":
-            guard a.count == 3, let x = Ajuste.todos.first(where: { $0.nombre == a[1] }), let v = x.opciones.first(where: { $0.value.lowercased() == a[2].lowercased() }) else {
-                sale("Opciones:\n" + Ajuste.todos.map { "  \($0.nombre): " + $0.opciones.sorted { $0.key < $1.key }.map(\.value).joined(separator: ", ") }.joined(separator: "\n"))
+            guard a.count == 3, let x = EstereoPioneer.ajustes.first(where: { $0.id == a[1] }), let v = x.opciones.first(where: { $0.id == a[2].lowercased() }) else {
+                sale("Opciones:\n" + EstereoPioneer.ajustes.map { "  \($0.id): " + $0.opciones.map(\.nombre).joined(separator: ", ") }.joined(separator: "\n"))
             }
-            cambio = (x, v.key)
+            cambio = (x, v)
         default: sale("Uso: ./pioneer revisar | leer | cambiar tono \"Natural\"")
         }
 
@@ -76,22 +77,21 @@ final class Puerta: NSObject, IOBluetoothRFCOMMChannelDelegate {
 
         print("Empareja el Pioneer con esta Mac y elige APP en el estéreo. Espero 2 minutos…")
         guard esperar(120, { puerta.canal != nil }) else { print("El estéreo no se conectó."); return }
-        let e = Enlace(escribir: puerta.mandar, esperar: esperar)
-        puerta.alLlegar = e.llego; puerta.alCortar = e.seCorto
-        let p = Pioneer(permitirCambios: cambio != nil, e.pedir)
+        let e = Enlace(puerta, esperar: esperar)
+        let p = EstereoPioneer(e, permitirCambios: cambio != nil)
         do {
             try p.saludar(Calendar(identifier: .gregorian).dateComponents([.year, .month, .day, .hour, .minute, .second], from: .now))
             print("Modelo: \(p.datos.modelo), protocolo \(p.datos.version.map(String.init).joined(separator: "."))")
             let latido = Timer(timeInterval: 5, repeats: true) { _ in e.latido() }
             RunLoop.current.add(latido, forMode: .default); defer { latido.invalidate() }
-            for x in Ajuste.todos {
-                if let v = try? p.valor(x) { print("\(x.nombre): \(x.opciones[v] ?? "otro (\(v))")") } else { print("\(x.nombre): no contesta") }
+            for x in p.ajustes {
+                do { print("\(x.id): \(try p.leer(x).nombre)") } catch { print("\(x.id): \((error as? Falla) == .valorDesconocido ? "otro valor" : "no contesta")") }
             }
             if let (x, v) = cambio {
-                let antes = try p.cambiar(x, a: v)
-                print("Listo: \(x.nombre) pasó de \(x.opciones[antes]!) a \(x.opciones[v]!).\nPara regresarlo: ./pioneer cambiar \(x.nombre) \"\(x.opciones[antes]!)\"")
+                let antes = try CambiarAjuste(en: p)(x, a: v)
+                print("Listo: \(x.id) pasó de \(antes.nombre) a \(v.nombre).\nPara regresarlo: ./pioneer cambiar \(x.id) \"\(antes.nombre)\"")
             }
-        } catch Pioneer.Falla.noQuedo(let r) { print(r ? "No se pudo cambiar; quedó como estaba." : "No se pudo cambiar ni confirmar el valor anterior. Revísalo con la perilla.")
+        } catch Falla.noQuedo(let r) { print(r ? "No se pudo cambiar; quedó como estaba." : "No se pudo cambiar ni confirmar el valor anterior. Revísalo con la perilla.")
         } catch { print("El estéreo se conectó, pero no siguió la plática: \(error)") }
     }
 }

@@ -1,41 +1,50 @@
 import Foundation
+import NucleoEstereo
 
-/// Lleva mensajes por cualquier conexión: pide y espera, confirma los avisos del estéreo y mantiene viva la sesión.
+/// Lleva mensajes por un canal: pide y espera, confirma los avisos del estéreo y mantiene viva la sesión.
+/// Bloquea mientras espera: no usarlo desde el hilo principal de una app.
 public final class Enlace {
-    private let escribir: ([UInt8]) -> Void
     /// Espera hasta tantos segundos o hasta que se cumpla la condición, dejando entrar lo que llegue.
-    private let esperar: (TimeInterval, () -> Bool) -> Bool
+    public typealias Espera = (TimeInterval, () -> Bool) -> Bool
+    private let canal: Canal, esperar: Espera
     private var oido = Oido(), espero: (id: UInt8, tipo: UInt8, d0: UInt8)?, respuesta: Mensaje?
-    private(set) var cerrado = false
-    var alAviso: (Mensaje) -> Void = { _ in }
+    public private(set) var cerrado = false
 
-    public init(escribir: @escaping ([UInt8]) -> Void, esperar: @escaping (TimeInterval, () -> Bool) -> Bool) { self.escribir = escribir; self.esperar = esperar }
+    public init(_ canal: Canal, esperar: @escaping Espera) {
+        self.canal = canal; self.esperar = esperar
+        canal.alLlegar = { [weak self] in self?.llego($0) }
+        canal.alCortar = { [weak self] in self?.cerrado = true }
+    }
 
     /// Tres intentos de tres segundos, como la app original.
-    public func pedir(_ m: Mensaje) -> Mensaje? {
-        guard let d = m.datos.first else { return nil }
+    func pedir(_ m: Mensaje) throws -> Mensaje {
+        guard let d = m.datos.first else { throw Falla.noPermitido }
         espero = (m.id &+ 1, m.tipo, d < 0x80 ? d &+ 0xC0 : d | 0xE0); respuesta = nil
         defer { espero = nil }
         for _ in 0..<3 where !cerrado {
-            escribir(m.bytes)
+            mandar(m)
             if esperar(3, { self.respuesta != nil || self.cerrado }) { break }
         }
-        return respuesta
+        if let respuesta { return respuesta }
+        throw cerrado ? Falla.sinConexion : Falla.sinRespuesta
     }
 
-    public func llego(_ b: [UInt8]) {
+    /// Cada 5 segundos; sin esto el estéreo cuelga.
+    public func latido() { if !cerrado { mandar(Mensaje(0x12, 0, [0, 0, 0, 0, 0, 0])) } }
+
+    private func mandar(_ m: Mensaje) {
+        do { try canal.mandar(m.bytes) } catch { cerrado = true }
+    }
+
+    private func llego(_ b: [UInt8]) {
         for m in oido.llego(b) {
             guard let d = m.datos.first else { continue }
             if let e = espero, respuesta == nil, e == (m.id, m.tipo, d) { respuesta = m; continue }
-            if let c = Self.confirmacion(m, d) { escribir(c.bytes) }
-            if m.id == 0x13, m.tipo == 0, d == 0x80 { escribir(Mensaje(0x12, 0, [0xE0, 0, 0, 0, 0, 0]).bytes) }
+            if let c = Self.confirmacion(m, d) { mandar(c) }
+            if m.id == 0x13, m.tipo == 0, d == 0x80 { mandar(Mensaje(0x12, 0, [0xE0, 0, 0, 0, 0, 0])) }
             if m.id == 0x21, m.tipo == 0xF0 { cerrado = true }
-            alAviso(m)
         }
     }
-    public func seCorto() { cerrado = true }
-    /// Cada 5 segundos; sin esto el estéreo cuelga.
-    public func latido() { if !cerrado { escribir(Mensaje(0x12, 0, [0, 0, 0, 0, 0, 0]).bytes) } }
 
     private static func confirmacion(_ m: Mensaje, _ d: UInt8) -> Mensaje? {
         switch (m.id, m.tipo, d) {
