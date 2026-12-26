@@ -1,5 +1,6 @@
 import Foundation
 import IOBluetooth
+import ProtocoloPioneer
 
 /// Habla con el Pioneer desde la Mac: la Mac anuncia el servicio y el estéreo se conecta a ella.
 final class Puerta: NSObject, IOBluetoothRFCOMMChannelDelegate {

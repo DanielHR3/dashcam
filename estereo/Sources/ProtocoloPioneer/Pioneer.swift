@@ -1,7 +1,7 @@
 import Foundation
 
 /// Mensajes del Pioneer: 9F 02, id, tipo, datos, suma, 9F 03. Dentro, cada 9F va doble.
-struct Mensaje: Equatable {
+public struct Mensaje: Equatable {
     let id: UInt8, tipo: UInt8, datos: [UInt8]
     init(_ id: UInt8, _ tipo: UInt8, _ datos: [UInt8]) { self.id = id; self.tipo = tipo; self.datos = datos }
 
@@ -35,24 +35,26 @@ struct Oido {
 }
 
 /// Los únicos ajustes que se pueden cambiar. Todos se regresan desde la perilla o desde aquí.
-struct Ajuste {
-    let nombre: String, leer: UInt8, cambiar: UInt8, opciones: [UInt8: String]
+public struct Ajuste {
+    public let nombre: String, opciones: [UInt8: String]
+    let leer: UInt8, cambiar: UInt8
+    init(nombre: String, leer: UInt8, cambiar: UInt8, opciones: [UInt8: String]) { self.nombre = nombre; self.leer = leer; self.cambiar = cambiar; self.opciones = opciones }
     static let tono = Ajuste(nombre: "tono", leer: 0x80, cambiar: 0x00, opciones: Pioneer.tonos)
     static let loudness = Ajuste(nombre: "loudness", leer: 0x8A, cambiar: 0x10, opciones: [0: "Apagado", 1: "Bajo", 2: "Medio", 3: "Alto"])
     static let detalle = Ajuste(nombre: "detalle", leer: 0x92, cambiar: 0x24, opciones: [0: "Apagado", 1: "Modo 1", 2: "Modo 2"])
-    static let todos = [tono, loudness, detalle]
+    public static let todos = [tono, loudness, detalle]
 }
 
 /// Saluda, lee y, solo con permiso, cambia un ajuste de `Ajuste.todos`. No toca el programa interno.
-final class Pioneer {
-    enum Falla: Error, Equatable { case rechazo(UInt8, UInt8), sinRespuesta, prohibido, noQuedo(regreso: Bool) }
-    struct Datos: Equatable { var clase: UInt8 = 0, version: [UInt8] = [], modelo = "" }
+public final class Pioneer {
+    public enum Falla: Error, Equatable { case rechazo(UInt8, UInt8), sinRespuesta, prohibido, noQuedo(regreso: Bool) }
+    public struct Datos: Equatable { public internal(set) var clase: UInt8 = 0, version: [UInt8] = [], modelo = "" }
     /// (tipo de lectura) 10 estado, 34 ajustes; el resto es el saludo. Los 22 cambian ajustes: ver `permitido`.
     private static let permitidos: Set<UInt8> = [0x00, 0x02, 0x04, 0x10, 0x12, 0x34]
     private let permitirCambios: Bool
     private let pedirCrudo: (Mensaje) -> Mensaje?
-    private(set) var datos = Datos()
-    init(permitirCambios: Bool = false, _ pedir: @escaping (Mensaje) -> Mensaje?) { self.permitirCambios = permitirCambios; pedirCrudo = pedir }
+    public private(set) var datos = Datos()
+    public init(permitirCambios: Bool = false, _ pedir: @escaping (Mensaje) -> Mensaje?) { self.permitirCambios = permitirCambios; pedirCrudo = pedir }
 
     private func permitido(_ m: Mensaje) -> Bool {
         if Self.permitidos.contains(m.id) { return true }
@@ -68,7 +70,7 @@ final class Pioneer {
         return r.datos
     }
 
-    func saludar(_ hora: DateComponents) throws {
+    public func saludar(_ hora: DateComponents) throws {
         try pedir(Mensaje(0, 0x00, [0]))
         datos.clase = try pedir(Mensaje(0, 0x01, [0x80])).dropFirst().first ?? 0
         let v = Array(try pedir(Mensaje(0, 0x02, [0x80])).dropFirst())
@@ -95,12 +97,12 @@ final class Pioneer {
 
     static let tonos: [UInt8: String] = [0: "Super Bass", 1: "Powerful", 2: "Natural", 3: "Vocal", 10: "Flat", 11: "Custom 1", 12: "Custom 2", 15: "Vivid", 16: "Dynamic"]
 
-    func valor(_ a: Ajuste) throws -> UInt8 {
+    public func valor(_ a: Ajuste) throws -> UInt8 {
         let d = try pedir(Mensaje(0x34, 0x01, [a.leer])); guard d.count > 1 else { throw Falla.sinRespuesta }
         return d[1]
     }
     /// Cambia y vuelve a leer. Si no quedó, regresa el valor anterior. Entrega lo que había antes.
-    @discardableResult func cambiar(_ a: Ajuste, a nuevo: UInt8) throws -> UInt8 {
+    @discardableResult public func cambiar(_ a: Ajuste, a nuevo: UInt8) throws -> UInt8 {
         // Si el valor de antes no se conoce, no se podría regresar: no se cambia.
         guard permitirCambios, a.opciones[nuevo] != nil else { throw Falla.prohibido }
         let antes = try valor(a)

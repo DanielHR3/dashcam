@@ -10,6 +10,7 @@ xcuserdata/
 ios/build/
 
 estereo/pioneer
+estereo/.build/
 
 # Cámara propia: programa descargado y grabaciones de prueba
 propia/mediamtx
