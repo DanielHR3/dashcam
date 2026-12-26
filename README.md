@@ -35,7 +35,13 @@ Pruebas de la lógica en la Mac, con una cámara simulada: `ios/Pruebas/correr.s
 
 ## Estéreo Pioneer (`estereo/`), experimental
 
-Lectura del modelo y el tono con el protocolo de Smart Sync. Solo probado contra un estéreo simulado y no cambia ajustes. Escrito desde cero a partir de las notas de [SBH-10BT-auto](https://github.com/Jbasilious/SBH-10BT-auto). No está afiliado a Pioneer.
+Programa para la Mac que lee el modelo, el tono, el loudness y el detalle con el protocolo de Smart Sync, y puede cambiar esos tres ajustes y regresarlos. **Solo probado contra un estéreo simulado.** No toca el firmware.
+
+    estereo/compilar.sh
+    estereo/pioneer leer
+    estereo/pioneer cambiar tono "Natural"
+
+ Escrito desde cero a partir de las notas de [SBH-10BT-auto](https://github.com/Jbasilious/SBH-10BT-auto). No está afiliado a Pioneer.
 
 ## Cámara propia (`propia/`), experimental
 
