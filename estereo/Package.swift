@@ -13,6 +13,7 @@ let package = Package(
             .unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__info_plist", "-Xlinker", "\(Context.packageDirectory)/Sources/estereo/Info.plist"]),
         ]),
         .testTarget(name: "NucleoEstereoTests", dependencies: ["NucleoEstereo"]),
+        .testTarget(name: "ProgramaTests", dependencies: ["estereo", "NucleoEstereo", "ProtocoloPioneer"]),
         .testTarget(name: "ProtocoloPioneerTests", dependencies: ["NucleoEstereo", "ProtocoloPioneer"]),
     ]
 )

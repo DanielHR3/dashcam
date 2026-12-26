@@ -1,6 +1,6 @@
 # Software del estéreo: arquitectura
 
-**Estado:** aprobada el 2026-12-26. Nada de esto se ha probado con un estéreo real.
+**Estado:** aprobada el 2026-12-26. Etapas 1 a 3 construidas ese día; la 4 espera al Pioneer real. Nada de esto se ha probado con un estéreo real.
 
 ## A. Contexto
 
@@ -10,9 +10,9 @@
 
 **Ya decidido, no se reabre:** Swift, sin tocar el firmware, sin copiar código de SBH-10BT-auto (no trae licencia) y solo tres ajustes modificables: tono, loudness y detalle.
 
-**Qué se corrige del código actual**
+**Qué se corrigió del código anterior**
 
-| Hoy | Problema |
+| Antes | Problema |
 |---|---|
 | `Ajuste` guarda los bytes de Pioneer | Otro estéreo no cabe sin modificarlo |
 | El cambio con regreso vive dentro de `Pioneer` | Cada marca tendría que repetir la regla de seguridad |
@@ -32,10 +32,11 @@ estereo/
 ├── Sources/
 │   ├── NucleoEstereo/       Ajuste, Opcion, Falla, puerto Estereo, CambiarAjuste
 │   ├── ProtocoloPioneer/    Mensaje, Oido, Enlace, EstereoPioneer, puerto Canal
-│   └── estereo/             Programa de Mac: CanalBluetooth, comandos, Info.plist
+│   └── estereo/             Programa de Mac: CanalBluetooth, Comando, Consola, Programa, Info.plist
 └── Tests/
     ├── NucleoEstereoTests/     Reglas, con un estéreo falso
-    └── ProtocoloPioneerTests/  Protocolo, con el Pioneer simulado
+    ├── ProtocoloPioneerTests/  Protocolo, con el Pioneer simulado
+    └── ProgramaTests/          Comandos, textos y códigos de salida
 ```
 
 ```mermaid
@@ -149,9 +150,9 @@ sequenceDiagram
 
 | Etapa | Qué | Terminada cuando |
 |---|---|---|
-| 1 | Paquete y mudanza del código, sin cambiar lo que hace | Pasan las 16 pruebas actuales |
-| 2 | Núcleo con `CambiarAjuste` y `EstereoPioneer` como adaptador | Pasan las 16 y las nuevas del núcleo |
-| 3 | Programa de Mac separado del Bluetooth, con códigos de salida | `revisar` funciona y los errores devuelven 1 o 2 |
+| 1 ✅ | Paquete y mudanza del código, sin cambiar lo que hace | Pasan las 16 pruebas actuales |
+| 2 ✅ | Núcleo con `CambiarAjuste` y `EstereoPioneer` como adaptador | Pasan las 16 y las nuevas del núcleo |
+| 3 ✅ | Programa de Mac separado del Bluetooth, con códigos de salida | `revisar` funciona y los errores devuelven 1 o 2 |
 | 4 | Integración en la app | Requiere antes una lectura con el Pioneer real |
 
 ## J. Riesgos abiertos
